@@ -15,10 +15,10 @@ called *starting estimates* below must be measured before relying on them near a
 | --- | --- | --- |
 | Mecanum drive | Four independently driven wheels | Field centric or robot centric open-loop mixing, slow mode, stick deadband |
 | Backboard slide | A linear mechanism named `backboardSlide` | Encoder-referenced extension with a software travel cap |
-| Turret | A rotating aiming mechanism | Encoder angle, soft limits, tag tracking, Flower target, manual override |
+| Turret | A rotating aiming mechanism | Direct manual and Limelight power; profiled encoder position for Flower targets |
 | Launcher | Ball launching motor | Hub velocity control to a target RPM; coasts when switched off |
 | Intake and gate | Ball transfer into the launcher | Timed feeding keeps the launcher-ready check; tuning has a manual gate test |
-| Ramp | Two mechanically linked, mirrored servos | Tuning moves both together with complementary positions |
+| Ramp | Two mechanically linked, mirrored servos | Tuning interpolates both from synced 0/0 stow to paired level targets |
 | Hood | One servo | Tuning jogs the position through its 0-to-1 command range |
 | Odometry | Left and right pods configured as digital devices | Inputs are mapped; pod encoder counts are not decoded yet |
 | IMU and optional Limelight | Heading and fiducial sensing | Yaw for field centric drive; goal tag horizontal angle for turret aim when the camera is configured |
@@ -32,6 +32,8 @@ the ramp remains an independent mechanism.
 | --- | --- |
 | [`RobotHardware.java`](src/main/java/org/firstinspires/ftc/teamcode/RobotHardware.java) | Device lookup, motor modes and directions, bulk reads, encoder zeroing, startup servo positions, and IMU orientation |
 | [`RobotConfig.java`](src/main/java/org/firstinspires/ftc/teamcode/RobotConfig.java) | Shared calibration values and behavior switches |
+| [`AllianceSelection.java`](src/main/java/org/firstinspires/ftc/teamcode/AllianceSelection.java) | Red/Blue preference persisted on the Control Hub for TeleOp and future autonomous |
+| [`TODO.md`](../TODO.md) | Remaining physical calibration and validation tasks |
 | [`BioBuzzTeleOp.java`](src/main/java/org/firstinspires/ftc/teamcode/BioBuzzTeleOp.java) | Driver inputs only: maps the gamepads onto the mechanism classes below |
 | [`Drive.java`](src/main/java/org/firstinspires/ftc/teamcode/Drive.java), [`Slide.java`](src/main/java/org/firstinspires/ftc/teamcode/Slide.java), [`Turret.java`](src/main/java/org/firstinspires/ftc/teamcode/Turret.java), [`Shooter.java`](src/main/java/org/firstinspires/ftc/teamcode/Shooter.java), [`Ramp.java`](src/main/java/org/firstinspires/ftc/teamcode/Ramp.java) | One class per mechanism, shared by TeleOp, the tuner, and a future autonomous |
 | [`MecanumMath.java`](src/main/java/org/firstinspires/ftc/teamcode/MecanumMath.java), [`TurretMath.java`](src/main/java/org/firstinspires/ftc/teamcode/TurretMath.java), [`FeedSequencer.java`](src/main/java/org/firstinspires/ftc/teamcode/FeedSequencer.java) | Pure logic with no hardware in it, covered by the unit tests in `src/test` |
@@ -221,7 +223,7 @@ Robot Configuration as `limelight`.
 | `turret` | `DcMotorEx` | Encoder reset on first init, then `RUN_USING_ENCODER`; brakes at zero power | Aiming and Flower rotation |
 | `backboardSlide` | `DcMotorEx` | Reversed direction; encoder reset on first init, then `RUN_USING_ENCODER`; brakes at zero power | Slide position and manual motion; positive ticks mean extension |
 | `launcher` | `DcMotorEx` | `RUN_USING_ENCODER`; zero-power behavior `FLOAT` (coasts) | Launcher velocity control |
-| `rampLeft` | `Servo` | Starts at `RAMP_LEFT_STOW` (`0.0`) | Left side of ramp |
+| `rampLeft` | `Servo` | Reversed direction; starts at `RAMP_LEFT_STOW` (`0.0`) | Left side of ramp |
 | `rampRight` | `Servo` | Starts at `RAMP_RIGHT_STOW` (`0.0`) | Right side of ramp |
 | `launcherGate` | `Servo` | Starts at `GATE_OPEN` during INIT and stays open through the active start until a gate command or feed request | Ball gate |
 | `hood` | `Servo` | Starts at `HOOD_POSITION` (`1.0`, maximum up) during INIT; range is 0 down to 1 up | Hood mechanism |
@@ -279,14 +281,17 @@ The current slide and turret limits are software checks. They do not detect a ja
 | Hold `RB` | Slow mode (`DRIVE_SLOW_SCALE`, default 40% speed) |
 | `Y` | Toggle field centric / robot centric; starts field centric |
 | `Back` | Reset field centric heading: the direction the robot faces now becomes field-forward |
-| During init, D-pad left/right | Select Red / Blue and switch to that alliance's Limelight pipeline |
+| During init, D-pad left/right | Select and save Red / Blue; switch to that alliance's Limelight pipeline |
 | During init, `X` | Re-zero the slide and turret encoders (both must be at home) |
 | `Start` | Temporarily bypass Flower's time lockout while held |
 
 The field centric mode resets IMU yaw when TeleOp starts, making the direction the robot faces at
-start the field-forward reference. Alliance selection affects the Limelight pipeline and which
-goal tag ID the turret tracks; it does not rotate the drive axes or change another robot
-coordinate frame.
+start the field-forward reference. The selected alliance is stored in Control Hub app preferences,
+so it persists across OpMode restarts, Robot Controller restarts, and normal power cycles. Future
+autonomous OpModes should load it through `AllianceSelection.load(...)`. Alliance selection affects
+the Limelight pipeline and which goal tag ID the turret tracks; it does not rotate the drive axes or
+change another robot coordinate frame. Clearing Robot Controller app data or uninstalling the app
+clears the saved choice.
 
 ### Gamepad 2
 
@@ -296,7 +301,7 @@ coordinate frame.
 | `LB` | Toggle Flower mode, subject to the time lockout when turning it on |
 | `RB` | Toggle ramp between CAD stow and level/deployed targets |
 | Hold left stick button + left stick Y | Manually extend/retract the slide |
-| Hold left stick button + right stick X | Jog the turret angle target; the controller moves and holds it |
+| Hold left stick button + right stick X | Directly control turret motor power; release rebases automatic hold to its current angle |
 | Hold left stick button + D-pad up/down | Command ramp level/stow |
 | Hold left stick button + D-pad right/left | Open/close the gate; opening requires launcher-ready speed |
 | `Back` | Cancel remaining feeds, close the gate, stop intake, and let the launcher coast down |
@@ -305,11 +310,11 @@ An analog stick movement or D-pad command while manual control is enabled cancel
 sequence. Cancelling a sequence does not turn the launcher off; `Back` does. A newly selected ball
 sequence replaces the current remaining count rather than appending to it.
 
-After a manual slide or turret move, the mechanism holds where it was released. The turret stick
-changes the requested angle at a configured rate; it never commands raw motor power. The same
-profiled encoder controller moves the turret in manual, preset, and Limelight modes. When the manual
-control button is released, Limelight aiming can take over again outside Flower mode; the slide
-stays put until Flower is toggled.
+After a manual slide move, the slide holds where it was released. While manual override is held, the
+turret stick directly commands motor power, capped by `TURRET_MANUAL_MAX_POWER` and blocked if it
+would push beyond encoder soft limits. On release, the turret target is rebased to its current
+angle. Flower uses the profiled encoder controller. Outside Flower and manual control, Limelight
+`tx` drives capped proportional motor power; Limelight takes over again after manual control ends.
 
 ## Runtime behavior
 
@@ -320,9 +325,9 @@ stays put until Flower is toggled.
 1. Clears the bulk cache so every encoder is read fresh once.
 2. Reads sticks and updates the mecanum drive powers.
 3. Handles Flower and ramp toggle edges.
-4. Applies manual ramp, gate, slide, and turret inputs; cancels feeding on manual mechanism input.
-5. Moves the slide and turret toward their targets when no manual stick owns them, updating the
-   turret target from the Limelight outside Flower mode.
+4. Applies manual ramp, gate, slide, and direct-power turret inputs; cancels feeding on manual mechanism input.
+5. Moves the slide and profiled turret targets when no manual stick owns them; outside Flower mode,
+   Limelight directly commands capped turret power from valid `tx` readings.
 6. Updates the launcher and advances the feed sequence.
 7. Sends telemetry, including the loop time in milliseconds.
 
@@ -355,11 +360,13 @@ Flower off is always allowed. Ramp state is independent.
 ### Turret and Limelight
 
 Turret angle is computed from encoder ticks using `TURRET_TICKS_PER_REVOLUTION`, interpreted as
-encoder ticks per full turret output revolution. Every automatic target move uses an acceleration
-limited trapezoidal profile: it ramps speed up, cruises when the move is long enough, and brakes
-according to the remaining stopping distance. Encoder position feedback corrects tracking error.
-This same controller runs for manual angle jogging, presets, and Limelight aiming. The manual stick
-changes the target angle at `TURRET_MANUAL_TARGET_RATE_DEG_PER_SEC`; releasing it holds that angle.
+encoder ticks per full turret output revolution. Manual override sends proportional motor power
+directly, subject to encoder-derived soft limits. Flower targets use an acceleration-limited
+position profile. Limelight tracking instead sends direct motor power proportional to the latest
+tag `tx`, capped by `LIMELIGHT_DIRECT_MAX_POWER` and zeroed inside its angular deadband. This avoids
+accumulating position targets from camera frames; the power sign follows the current angle-control
+convention, and the gain can be negative if the turret turns away. Encoder soft limits still block
+power that would push past either bound.
 
 Targets are kept within asymmetric software bounds. A target just past a limit is replaced by the
 same direction one full turn back when that equivalent angle fits inside the bounds; otherwise the
@@ -370,8 +377,8 @@ The Limelight is mounted on the turret and turns with it. While not in Flower mo
 control, the OpMode inspects fiducials in the latest valid Limelight result. Only tags whose ID is
 inside the alliance's range are considered (`RED_TAG_MIN_ID`-`RED_TAG_MAX_ID`, default 30-37;
 `BLUE_TAG_MIN_ID`-`BLUE_TAG_MAX_ID`, default 38-45), and the one with the largest target area is
-used. The tag's horizontal angle (`tx`) is multiplied by `LIMELIGHT_AIM_GAIN` and added to the
-current turret angle.
+used. The tag's horizontal angle (`tx`) is converted directly to motor power using
+`LIMELIGHT_DIRECT_POWER_PER_DEGREE`, then limited by the configured power cap and turret limits.
 
 BIOBUZZ has no single goal tag. Each HIVE CELL carries a sticker of four 3.25 in 36h11 tags:
 RED SCORING 30-33, RED AUDIENCE 34-37, BLUE AUDIENCE 38-41, BLUE SCORING 42-45. The tags move when
@@ -379,27 +386,28 @@ the HIVE tips, so use them for aiming, not for robot position. To aim at one CEL
 alliance's range to that sticker's four IDs. Set the tag size to 3.25 in in the Limelight's
 AprilTag pipeline. If the turret turns away from the tag, make the gain negative.
 
-The target is only updated when a new camera frame arrives, and frames older than
-`LIMELIGHT_MAX_STALENESS_MS` are ignored. Re-applying one frame on every loop while the turret is
-already turning makes it overshoot. If no tag is present, tracking keeps the last commanded turret
-target. It does not estimate a field pose or range.
+Frames older than `LIMELIGHT_MAX_STALENESS_MS` are ignored. If a valid matching tag disappears, the
+direct vision command stops and the turret holds the angle where tracking stopped. It does not
+estimate a field pose or range.
 
 The Red and Blue pipeline settings both default to index `0`; set them to match the Limelight before
 using alliance selection.
 
 Flower mode takes priority over vision. When Flower is switched off, the turret target is set to
-home; a currently visible tag can immediately replace it. If no tag is visible, it moves toward
-home. This differs from ordinary tag-loss behavior, which holds the last target.
+home; a currently visible tag can immediately take over with direct power. If no tag is visible, it
+moves toward home. If a tag disappears during tracking, the vision power stops and the turret holds
+the angle where tracking stopped.
 
 ### Ramp and gate
 
-The ramp's CAD pose is treated as stowed. The level pose is treated as deployed. The CAD panel angle
-and 12-tooth/48-tooth gearing imply about 60° of servo-shaft travel, or one third of the nominal
-0-to-1 servo range. The servos are mechanically linked and mirrored. `RobotTuning` changes each
-stow or level setting as a pair: the right command is set to `1 - left`, and either bumper jogs
-both outputs together. The current endpoints (`0.14/0.86` stow and `0.483/0.517` level) are
-provisional until the horns are re-indexed and the mechanism is checked through its full motion.
-All commands are clamped to 0 through 1.
+The ramp's CAD pose is treated as stowed and its level pose as deployed. The CAD panel angle and
+12-tooth/48-tooth gearing imply about 60 degrees of servo-shaft travel, or one third of the nominal
+0-to-1 servo range. The linked servos were synced at the 0/0 stow pose. `RobotTuning` keeps that stow
+fixed and moves one shared travel value from the stow pair toward the level pair, so both servo
+outputs change gradually together. The left servo uses reversed software direction for its mirrored
+mounting. The level endpoint starts at `0.483/0.517` and is provisional;
+tune it with small adjustments after approaching the deployed endpoint. All commands are clamped to
+0 through 1.
 
 The gate starts at `GATE_OPEN` (`0.38`) during INIT and remains open through the active start until
 a gate command or feed request takes control. It uses `GATE_CLOSED` (`0.11`) when closed and after
@@ -446,8 +454,8 @@ claim about the final robot.
 | `STICK_DEADBAND` | `0.05` | Stick movement below this is ignored |
 | `DRIVE_SLOW_SCALE` | `0.40` | Drive speed multiplier in slow mode |
 | `FORWARD_POD_MOTOR_NAME`, `STRAFE_POD_MOTOR_NAME` | `""`, `""` | Motor encoder ports used by the existing optional pod reader; empty = disabled |
-| `SLIDE_MAX_TICKS` | `900` | Maximum slide extension from zero |
-| `SLIDE_FLOWER_TICKS` | `550` | Slide target in Flower mode |
+| `SLIDE_MAX_TICKS` | `1850` | Maximum slide extension from zero |
+| `SLIDE_FLOWER_TICKS` | `1850` | Slide target in Flower mode; verify clearance at the measured maximum |
 | `SLIDE_KP` | `0.0030` | Slide power per encoder tick of position error |
 | `SLIDE_MAX_POWER` | `0.65` | Automatic slide power cap |
 | `SLIDE_MANUAL_POWER` | `0.45` | Manual slide power scale |
@@ -464,22 +472,24 @@ claim about the final robot.
 | `TURRET_TEST_STEP_DEGREES` | `1.0` | Relative target step for the tuning OpMode |
 | `TURRET_TEST_FLIP_DEGREES` | `210.0` | R2+Circle flip amplitude; large enough to reach the 60-degree-inset test targets |
 | `TURRET_TEST_LIMIT_MARGIN_DEGREES` | `60.0` | Test-target inset from each software limit; software limits remain unchanged |
-| `TURRET_PROFILE_MAX_VELOCITY_DEG_PER_SEC` | `360` | Maximum profiled speed in every automatic mode |
+| `TURRET_PROFILE_MAX_VELOCITY_DEG_PER_SEC` | `360` | Maximum speed for profiled Flower-position moves |
 | `TURRET_PROFILE_ACCEL_DEG_PER_SEC_SQ` | `720` | Acceleration limit while speeding up |
 | `TURRET_PROFILE_BRAKE_ACCEL_DEG_PER_SEC_SQ` | `190` | Deceleration used to plan earlier braking |
-| `TURRET_MANUAL_TARGET_RATE_DEG_PER_SEC` | `240` | Target-angle change per second at full stick input |
-| `LIMELIGHT_AIM_GAIN` | `1.0` | Multiplier from Limelight `tx` degrees to turret target degrees; negative reverses it |
+| `TURRET_MANUAL_MAX_POWER` | `0.4` | Maximum motor power during direct manual turret control |
+| `LIMELIGHT_DIRECT_POWER_PER_DEGREE` | `0.04` | Direct turret power per degree of `tx`; negative reverses direction |
+| `LIMELIGHT_DIRECT_MAX_POWER` | `0.25` | Starting cap for vision-driven turret motor power |
+| `LIMELIGHT_DIRECT_DEADBAND_DEGREES` | `1.0` | Vision error inside which the turret stops driving |
 | `LIMELIGHT_MAX_STALENESS_MS` | `250` | Camera frames older than this are ignored |
 | `RED_TAG_MIN_ID`, `RED_TAG_MAX_ID` | `30`, `37` | AprilTag IDs the turret aims at on Red |
 | `BLUE_TAG_MIN_ID`, `BLUE_TAG_MAX_ID` | `38`, `45` | AprilTag IDs the turret aims at on Blue |
 | `RED_LIMELIGHT_PIPELINE`, `BLUE_LIMELIGHT_PIPELINE` | `0`, `0` | Limelight pipeline indexes |
-| `RAMP_LEFT_STOW`, `RAMP_LEFT_LEVEL` | `0.0`, `0.483` | Left startup and level targets; startup is zero |
-| `RAMP_RIGHT_STOW`, `RAMP_RIGHT_LEVEL` | `0.0`, `0.517` | Right startup and level targets; startup is zero |
+| `RAMP_LEFT_STOW`, `RAMP_LEFT_LEVEL` | `0.0`, `0.483` | Left stow and provisional level target; startup is zero |
+| `RAMP_RIGHT_STOW`, `RAMP_RIGHT_LEVEL` | `0.0`, `0.517` | Right stow and provisional level target; startup is zero |
 | `GATE_CLOSED`, `GATE_OPEN` | `0.11`, `0.38` | Measured gate endpoints |
 | `HOOD_POSITION` | `1.0` | Hood startup target (maximum up); tuning range is 0 down to 1 up |
 | `LAUNCHER_TICKS_PER_REVOLUTION` | `28` | Launcher encoder ticks per bare motor-shaft revolution |
 | `LAUNCHER_GEAR_RATIO` | `1.0` | Launcher gearbox ratio; `1.0` = RPM values are motor-shaft RPM |
-| `LAUNCHER_TARGET_RPM` | `3000` | Launcher speed held while spinning |
+| `LAUNCHER_TARGET_RPM` | `6000` | Nominal motor-shaft free-speed test target; unloaded test only |
 | `LAUNCHER_READY_RPM_FRACTION` | `0.95` | Fraction of target RPM required before feeding |
 | `LAUNCHER_CUSTOM_PIDF`, `LAUNCHER_P/I/D/F` | `false`, `10/3/0/0` | Optional replacement for the hub's default velocity PIDF |
 | `FEED_OPEN_SECONDS`, `FEED_GAP_SECONDS` | `0.22`, `0.16` | Gate/intake pulse and between-ball delay |
@@ -489,8 +499,9 @@ claim about the final robot.
 | `FLOWER_UNLOCK_REMAINING_SECONDS` | `60` | Remaining-time threshold for Flower |
 
 `RobotTuning` can adjust slide limits/gain, turret encoder ratio, asymmetric turret limits, position
-gain, minimum and maximum power, profile velocity, acceleration and braking, manual target rate, flip angle, tolerance,
-test step, Flower target, paired ramp and gate endpoints, launcher ratio/target RPM, and feed timings.
+gain, minimum and maximum power, profile velocity, acceleration and braking, flip angle, tolerance,
+test step, Flower target, Limelight power gain/cap/deadband, paired ramp and gate endpoints, launcher
+ratio/target RPM, and feed timings.
 It provides a hood jog over 0..1 and a gate test that does not require launcher RPM. The tuner
 displays assignments to copy back into the config file. Its encoder displays are useful for
 measuring travel: record home and endpoint ticks, then calculate limits from the measured change
@@ -510,8 +521,8 @@ testing from the D-pad controls for selecting and changing settings.
 | Flip between two test angles | Hold right trigger and tap Circle; default targets are 60 degrees inside the limits (`-150` and `+120`) |
 | Return turret target to zero | Hold right trigger and tap D-pad up |
 | Jog slide | Press and hold the left stick down while moving the left stick |
-| Jog turret angle | Press and hold the right stick down while moving right stick X; the controller moves and holds the target |
-| Jog mirrored ramp pair | Hold `LB` or `RB` and move right stick Y; both targets change together |
+| Directly power turret | Press and hold the right stick down while moving right stick X |
+| Jog ramp travel | Hold `LB` or `RB`; slowly move right stick down toward level or up toward stow |
 | Jog hood | Hold left trigger and move right stick Y; 0 is down and 1 is up |
 | Spin launcher | Hold `A`; releasing it stops drive power and the wheel coasts |
 | Test gate open | Hold `B` without right trigger; tuning opens it at any RPM, release to close |
@@ -525,6 +536,14 @@ so place both at their home positions before selecting it. Values changed in the
 until the Robot Controller app restarts; copy the displayed `RobotConfig` assignment into the source
 to store a calibration. With right trigger held, Circle is the turret flip command and does not
 open the gate.
+
+For ramp calibration, clear the mechanism and remove game pieces. The tuning OpMode starts the
+linked pair at the synced 0/0 stow. Hold `LB` or `RB` and slowly move the right stick down toward
+level or up toward stow; telemetry shows the shared travel percentage and both commanded positions.
+Select `RAMP_LEVEL_PAIR` with D-pad up/down and adjust with D-pad left/right. Hold `X` (Square) for
+0.001 endpoint steps and use that fine mode near the mechanical limit. The stow row is fixed at 0/0.
+Stop before the linkage binds, return travel to 0%, then record the displayed left/right level
+assignments. Tuner changes remain temporary until copied into `RobotConfig.java`.
 
 For `TURRET_PROFILE_BRAKE_ACCEL_DEG_PER_SEC_SQ`, a normal D-pad tap changes it by `10`, `X` changes
 it by `1`, and `Y` by `100`. Lower values make the profile begin braking earlier while preserving
@@ -550,13 +569,13 @@ the separate speed-up acceleration and maximum velocity.
 5. **Check drive polarity.** The raised-wheel `Motor Test` now passes for all four wheels. Still
    check each stick direction and field centric mode at low power before normal floor driving.
 6. **Check servo starting positions.** The hood range is confirmed as `0.0` down and `1.0` maximum
-   up; it should start at `1.0`. Ramp calibration is deferred until its horns are re-indexed. When
-   resuming it, use the one-controller map above to jog the mirrored pair with `LB`/`RB` and right
-   stick Y, moving only a little at a time and stopping before any linkage binds.
+   up; it should start at `1.0`. Calibrate the ramp from its synced 0/0 stow with the shared travel
+   control in the tuning OpMode. Move slowly toward level, stop before any linkage binds, and use
+   fine endpoint adjustments near the deployed limit.
 7. **Measure slide travel.** Hold the left stick button and use the left stick at low manual power.
-   Check that extension increases the encoder count. Record home and the safe extension endpoint;
-   set `SLIDE_MAX_TICKS` below the measured mechanical endpoint. Verify Flower extension and
-   retraction have clearance before trying automatic moves.
+   Check that extension increases the encoder count. The measured endpoint and Flower target are
+   both set to 1850 ticks; verify the mechanism reaches that point with clearance and returns home
+   before relying on the Flower preset.
 8. **Verify turret calibration and response.** The corrected scale is `1274.5` ticks/revolution,
    based on a measured 90-degree turret move that displayed 64 degrees at the previous setting. It
    predicts about `319` ticks per quarter-turn and `35` ticks per 10 degrees. The current minimum
@@ -583,8 +602,10 @@ the separate speed-up acceleration and maximum velocity.
    its feed-sequence request is on Gamepad 2. A second controller is needed for that check. Record
    the safe speed, ready threshold, open time, and gap before trying multi-ball sequences.
 10. **Check Limelight aiming.** Confirm the `limelight` device is mapped, then set Red/Blue pipeline
-   indexes and 3.25 in tag size. Check selected tag, aim direction, stale-frame rejection, loss hold,
-   and interaction with manual turret control. Flip `LIMELIGHT_AIM_GAIN` if the turret turns away.
+   indexes and 3.25 in tag size. Check the observed tag IDs, aim direction, direct-power response,
+   stale-frame stop/angle hold, and interaction with manual turret control. Adjust
+   `LIMELIGHT_DIRECT_POWER_PER_DEGREE` if tracking is too slow or turns away; keep the power cap low
+   until direction and deadband are confirmed.
 11. **Collect a foam-tile Pedro baseline.** Measure the tile's actual length and mark a clear start
    pose facing Pedro +X. Run `Pedro Localization Check` with Gamepad 1 left bumper held for its 8%
    setting. Move forward along the tile by a measured distance, restart the check at the same origin,

@@ -3,14 +3,10 @@ package org.firstinspires.ftc.teamcode;
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
 
-/** Turret: profiled angle control for presets, Limelight aiming, and manual target jogging. */
+/** Turret: profiled Flower positions, direct Limelight tracking, and direct manual power. */
 public final class Turret {
-    /** Two readings of the same camera frame differ by less than this; new frames by more. */
-    private static final double SAME_FRAME_MS = 3.0;
-
     private final RobotHardware robot;
     private double targetDegrees;
-    private double lastFrameArrivalMs = Double.NEGATIVE_INFINITY;
     private boolean tagVisible;
     private int lastTagId = -1;
     private double lastTx;
@@ -19,7 +15,8 @@ public final class Turret {
     private double profilePositionDegrees;
     private double profileVelocityDegreesPerSecond;
     private long lastProfileUpdateNanos;
-    private long lastManualCommandNanos;
+    private boolean manualPowerActive;
+    private boolean limelightPowerActive;
 
     public Turret(RobotHardware robot) {
         this.robot = robot;
@@ -44,6 +41,7 @@ public final class Turret {
     }
 
     public void setTarget(double degrees) {
+        limelightPowerActive = false;
         targetDegrees = TurretMath.boundTarget(degrees, RobotConfig.TURRET_MIN_DEGREES,
                 RobotConfig.TURRET_MAX_DEGREES);
     }
@@ -66,6 +64,10 @@ public final class Turret {
         return lastPowerRequest;
     }
 
+    public boolean limelightPowerActive() {
+        return limelightPowerActive;
+    }
+
     public double profilePositionDegrees() {
         return profilePositionDegrees;
     }
@@ -75,20 +77,28 @@ public final class Turret {
     }
 
     /**
-     * Points the target at a goal tag. The target only moves when a new camera frame arrives:
-     * re-using an old frame while the turret is already turning made it overshoot. With no tag
-     * in view the last target is kept.
+     * Drives the turret toward the goal tag using proportional motor power from its horizontal
+     * camera error. A stale or missing target releases vision power and holds the current angle.
      *
      * @param minTagId lowest AprilTag ID to aim at (inclusive)
      * @param maxTagId highest AprilTag ID to aim at (inclusive)
      */
     public void trackTag(int minTagId, int maxTagId) {
         tagVisible = false;
-        if (robot.limelight == null) return;
+        if (robot.limelight == null) {
+            releaseLimelightPower();
+            return;
+        }
         LLResult result = robot.limelight.getLatestResult();
-        if (result == null || !result.isValid()) return;
+        if (result == null || !result.isValid()) {
+            releaseLimelightPower();
+            return;
+        }
         double stalenessMs = result.getStaleness();
-        if (stalenessMs > RobotConfig.LIMELIGHT_MAX_STALENESS_MS) return;
+        if (stalenessMs > RobotConfig.LIMELIGHT_MAX_STALENESS_MS) {
+            releaseLimelightPower();
+            return;
+        }
 
         LLResultTypes.FiducialResult best = null;
         for (LLResultTypes.FiducialResult tag : result.getFiducialResults()) {
@@ -96,37 +106,73 @@ public final class Turret {
             if (id < minTagId || id > maxTagId) continue;
             if (best == null || tag.getTargetArea() > best.getTargetArea()) best = tag;
         }
-        if (best == null) return;
+        if (best == null) {
+            releaseLimelightPower();
+            return;
+        }
         tagVisible = true;
         lastTagId = best.getFiducialId();
         lastTx = best.getTargetXDegrees();
+        manualPowerActive = false;
+        limelightPowerActive = true;
+        profileInitialized = false;
 
-        double arrivalMs = System.nanoTime() / 1.0e6 - stalenessMs;
-        if (arrivalMs - lastFrameArrivalMs < SAME_FRAME_MS) return;
-        lastFrameArrivalMs = arrivalMs;
-        targetDegrees = TurretMath.aimTarget(degrees(), lastTx, RobotConfig.LIMELIGHT_AIM_GAIN,
+        double deadband = Math.max(0.0, RobotConfig.LIMELIGHT_DIRECT_DEADBAND_DEGREES);
+        double maxPower = clamp(RobotConfig.LIMELIGHT_DIRECT_MAX_POWER, 0.0, 1.0);
+        double power = Math.abs(lastTx) <= deadband ? 0.0
+                : clamp(lastTx * RobotConfig.LIMELIGHT_DIRECT_POWER_PER_DEGREE,
+                        -maxPower, maxPower);
+        lastPowerRequest = TurretMath.limitPower(power, degrees(),
                 RobotConfig.TURRET_MIN_DEGREES, RobotConfig.TURRET_MAX_DEGREES);
+        robot.turret.setPower(lastPowerRequest);
     }
 
-    /**
-     * Uses the stick to jog the requested angle (+ is the positive encoder direction). This only
-     * changes the target; update() still runs the same profiled position controller and encoder
-     * feedback used by automatic aiming. Releasing the stick leaves the target where it was.
-     */
-    public void manual(double stick) {
-        long now = System.nanoTime();
-        double elapsed = lastManualCommandNanos == 0L ? 0.0
-                : (now - lastManualCommandNanos) / 1.0e9;
-        lastManualCommandNanos = now;
-        double dt = elapsed > 0.1 ? 0.0 : Math.max(0.0, Math.min(0.05, elapsed));
+    private void releaseLimelightPower() {
+        if (!limelightPowerActive) return;
+        limelightPowerActive = false;
+        double current = degrees();
+        targetDegrees = TurretMath.boundTarget(current, RobotConfig.TURRET_MIN_DEGREES,
+                RobotConfig.TURRET_MAX_DEGREES);
+        profilePositionDegrees = current;
+        profileVelocityDegreesPerSecond = 0.0;
+        profileInitialized = false;
+        lastPowerRequest = 0.0;
+        robot.turret.setPower(lastPowerRequest);
+    }
 
-        double rate = Math.abs(RobotConfig.TURRET_MANUAL_TARGET_RATE_DEG_PER_SEC);
-        targetDegrees = clamp(targetDegrees + stick * rate * dt,
-                RobotConfig.TURRET_MIN_DEGREES, RobotConfig.TURRET_MAX_DEGREES);
+    /** Applies joystick power directly to the turret motor, while enforcing encoder soft limits. */
+    public void manualPower(double stick) {
+        manualPowerActive = true;
+        limelightPowerActive = false;
+        profileInitialized = false;
+        double current = degrees();
+        targetDegrees = TurretMath.boundTarget(current, RobotConfig.TURRET_MIN_DEGREES,
+                RobotConfig.TURRET_MAX_DEGREES);
+        double powerCap = clamp(RobotConfig.TURRET_MANUAL_MAX_POWER, 0.0, 1.0);
+        double power = clamp(stick, -1.0, 1.0) * powerCap;
+        lastPowerRequest = TurretMath.limitPower(power, current, RobotConfig.TURRET_MIN_DEGREES,
+                RobotConfig.TURRET_MAX_DEGREES);
+        robot.turret.setPower(lastPowerRequest);
+    }
+
+    /** Ends direct control and rebases the automatic hold target to the released position. */
+    public void releaseManualPower() {
+        if (!manualPowerActive) return;
+        manualPowerActive = false;
+        limelightPowerActive = false;
+        double current = degrees();
+        targetDegrees = TurretMath.boundTarget(current, RobotConfig.TURRET_MIN_DEGREES,
+                RobotConfig.TURRET_MAX_DEGREES);
+        profilePositionDegrees = current;
+        profileVelocityDegreesPerSecond = 0.0;
+        profileInitialized = false;
+        lastPowerRequest = 0.0;
+        robot.turret.setPower(lastPowerRequest);
     }
 
     /** Drives every automatic target move with the acceleration-limited profile. */
     public void update() {
+        if (manualPowerActive || limelightPowerActive) return;
         updateProfiled();
     }
 
@@ -217,6 +263,8 @@ public final class Turret {
     }
 
     public void stop() {
+        manualPowerActive = false;
+        limelightPowerActive = false;
         profileInitialized = false;
         profileVelocityDegreesPerSecond = 0.0;
         lastPowerRequest = 0.0;

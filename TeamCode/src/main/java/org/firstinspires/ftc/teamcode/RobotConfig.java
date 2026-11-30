@@ -23,7 +23,7 @@ public final class RobotConfig {
 
     // ---- Backboard slide ----
     public static int SLIDE_MAX_TICKS = 1850;
-    public static int SLIDE_FLOWER_TICKS = 550;
+    public static int SLIDE_FLOWER_TICKS = 1850;
     public static double SLIDE_KP = 0.0030;
     public static double SLIDE_MAX_POWER = 0.65;
     public static double SLIDE_MANUAL_POWER = 0.45;
@@ -59,12 +59,16 @@ public final class RobotConfig {
     public static double TURRET_PROFILE_ACCEL_DEG_PER_SEC_SQ = 720.0;
     /** Lower braking acceleration gives the turret more distance to shed momentum before a target. */
     public static double TURRET_PROFILE_BRAKE_ACCEL_DEG_PER_SEC_SQ = 190.0;
-    /** Full-stick speed for jogging the target angle; motor output remains closed-loop/profiled. */
-    public static double TURRET_MANUAL_TARGET_RATE_DEG_PER_SEC = 240.0;
+    /** Power cap for direct joystick control of the turret motor. */
+    public static double TURRET_MANUAL_MAX_POWER = 0.4;
 
     // ---- Limelight aiming (camera is mounted on the turret and turns with it) ----
-    /** Turret degrees per degree of Limelight tx. Make it negative if the turret turns away. */
-    public static double LIMELIGHT_AIM_GAIN = 1.0;
+    /** Direct turret power per degree of Limelight tx; make negative if tracking turns away. */
+    public static double LIMELIGHT_DIRECT_POWER_PER_DEGREE = 0.04;
+    /** Starting cap for Limelight tracking power; tune with the turret area clear. */
+    public static double LIMELIGHT_DIRECT_MAX_POWER = 0.25;
+    /** Stop vision-driven movement inside this horizontal camera error. */
+    public static double LIMELIGHT_DIRECT_DEADBAND_DEGREES = 1.0;
     /** Camera frames older than this are ignored. */
     public static double LIMELIGHT_MAX_STALENESS_MS = 250.0;
     /**
@@ -82,7 +86,7 @@ public final class RobotConfig {
     public static int BLUE_LIMELIGHT_PIPELINE = 0;
 
     // ---- Ramp and gate servos ----
-    // Both ramp servos start at zero. RobotTuning adjusts the mechanically linked pair together.
+    // Both ramp servos start at zero; RobotHardware reverses the mirrored left servo direction.
     public static double RAMP_LEFT_STOW = 0.0;
     public static double RAMP_LEFT_LEVEL = 0.483;
     public static double RAMP_RIGHT_STOW = 0.0;
@@ -100,7 +104,8 @@ public final class RobotConfig {
      * below is motor-shaft RPM. Set it to the real ratio (for example 3.7) to work in wheel RPM.
      */
     public static double LAUNCHER_GEAR_RATIO = 1.0;
-    public static double LAUNCHER_TARGET_RPM = 3000.0;
+    /** Nominal 6000 RPM motor-shaft free-speed test target; run with the wheel clear and unloaded. */
+    public static double LAUNCHER_TARGET_RPM = 6000.0;
     /** Fraction of target RPM the launcher must reach before a ball is fed. */
     public static double LAUNCHER_READY_RPM_FRACTION = 0.95;
     /** Set true to replace the hub's default velocity PIDF with the four values below. */

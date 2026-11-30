@@ -43,10 +43,12 @@ to override the Flower lockout.
 
 Gamepad 2 `A`, `B`, `X`, and `Y` request one, two, three, and four balls. `LB` toggles Flower mode;
 `RB` toggles the ramp between stowed and level. Hold the left stick button to enable manual control:
-the left stick moves the slide, right stick X jogs the turret's angle target, D-pad up/down
-deploys/stows the ramp, and D-pad right/left opens/closes the gate. The turret's profiled encoder
-controller still moves it and holds the requested angle; releasing the stick stops changing the
-target. The gate opens only while launcher speed is ready. Any manual mechanism input cancels queued
+the left stick moves the slide, right stick X directly controls turret motor power, D-pad up/down
+deploys/stows the ramp, and D-pad right/left opens/closes the gate. Manual turret power is capped at
+`TURRET_MANUAL_MAX_POWER`; releasing manual control rebases automatic hold to the current angle.
+Flower presets use the profiled angle controller; Limelight tracking uses capped direct power from
+the camera's horizontal error. The gate opens only
+while launcher speed is ready. Any manual mechanism input cancels queued
 feeds. `Back` cancels feeding and switches the launcher off.
 
 Flower activation is locked until the final 60 seconds of a 120-second TeleOp by default. Set
@@ -56,8 +58,8 @@ Flower mode.
 When the Limelight 3A is configured, it is mounted on the turret. The turret only aims at your
 alliance's HIVE tags: IDs 30-37 on Red and 38-45 on Blue (`RED_TAG_MIN_ID`/`MAX_ID` and
 `BLUE_TAG_MIN_ID`/`MAX_ID` in `RobotConfig`). Narrow a range to one sticker's four IDs to aim at a
-single CELL. Tracking keeps its last angle after detections disappear. Set the Red and Blue pipeline
-indexes to match the Limelight configuration.
+single CELL. Stale or missing detections stop vision power and hold the current angle. Set the Red
+and Blue pipeline indexes to match the Limelight configuration.
 
 ## Build and deploy with ADB
 
@@ -105,8 +107,9 @@ flips between targets 60 degrees inside the exact software limits: -150 and +120
 remain -210 and +180 degrees.
 
 Hold the left stick button while moving the left stick to jog the slide. Hold the right stick button
-while moving right stick X to jog the turret target. Hold LB or RB with right stick Y to jog the
-mirrored ramp pair; hold left trigger with right stick Y to jog the hood. Hold Cross (FTC A) to spin
+while moving right stick X to directly power the turret motor. Hold LB or RB and slowly move right
+stick Y to move the shared ramp travel toward level or stow; hold left trigger with right stick Y to jog
+the hood. Hold Cross (FTC A) to spin
 the launcher; hold Circle (FTC B) without R2 to test the gate at any RPM.
 
 Keep maximum velocity at 360 degrees/second, speed-up acceleration at 720 degrees/second-squared,
@@ -123,8 +126,8 @@ Robot Controller app restarts. See
 The initial encoder counts, turret ratio, Flower positions, launch RPM, and timing values are bring
 up estimates. Calibrate slide full extension, turret output-shaft counts per revolution, motor
 encoder ticks per launcher revolution, servo travel, and launch/feed timing with the mechanism
-clear. Ramp stow-to-level endpoints begin about one third of the servo's 0-to-1 range apart (60° of
-180° nominal servo travel), with independent values for the mirrored sides.
+clear. The ramp level targets `0.483/0.517` are provisional and must be tuned with the linked
+mechanism clear of any binding.
 
 `Pedro Localization Check` is a low-power manual mode for collecting drive-encoder deltas from the
 foam tile. It starts at the local pose `(0, 0, 0)`, with raw tick-equivalent position units and

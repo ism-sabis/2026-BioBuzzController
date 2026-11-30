@@ -137,6 +137,8 @@ public final class RobotHardware {
         }
 
         stopAllMotors();
+        // The left ramp servo is mounted mirrored relative to the right servo.
+        rampLeft.setDirection(Servo.Direction.REVERSE);
         rampLeft.setPosition(RobotConfig.RAMP_LEFT_STOW);
         rampRight.setPosition(RobotConfig.RAMP_RIGHT_STOW);
         // Start open during INIT; Shooter keeps it open through the active start until a gate

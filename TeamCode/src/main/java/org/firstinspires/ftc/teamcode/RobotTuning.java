@@ -24,6 +24,7 @@ public class RobotTuning extends OpMode {
     private int selected;
     private double rampLeftPosition;
     private double rampRightPosition;
+    private double rampTravel;
     private double hoodPosition;
     private boolean previousUp;
     private boolean previousDown;
@@ -38,14 +39,16 @@ public class RobotTuning extends OpMode {
     private final String[] names = {
             "SLIDE_MAX_TICKS", "SLIDE_FLOWER_TICKS", "SLIDE_KP",
             "TURRET_TICKS_PER_REVOLUTION", "TURRET_MIN_DEGREES", "TURRET_FLOWER_DEGREES",
-            "TURRET_KP", "RAMP_STOW_PAIR", "RAMP_LEVEL_PAIR", "GATE_CLOSED", "GATE_OPEN",
+            "TURRET_KP", "RAMP_STOW_PAIR (fixed)", "RAMP_LEVEL_PAIR", "GATE_CLOSED", "GATE_OPEN",
             "LAUNCHER_TICKS_PER_REVOLUTION",
             "LAUNCHER_TARGET_RPM", "FEED_OPEN_SECONDS", "FEED_GAP_SECONDS",
-            "TURRET_MAX_POWER", "TURRET_MANUAL_TARGET_RATE_DEG_PER_SEC",
+            "TURRET_MAX_POWER", "TURRET_MANUAL_MAX_POWER",
             "TURRET_TOLERANCE_DEGREES", "TURRET_TEST_STEP_DEGREES", "TURRET_MIN_POWER",
             "TURRET_TEST_FLIP_DEGREES", "TURRET_PROFILE_MAX_VELOCITY_DEG_PER_SEC",
             "TURRET_PROFILE_ACCEL_DEG_PER_SEC_SQ", "TURRET_MAX_DEGREES",
-            "TURRET_PROFILE_BRAKE_ACCEL_DEG_PER_SEC_SQ"
+            "TURRET_PROFILE_BRAKE_ACCEL_DEG_PER_SEC_SQ",
+            "LIMELIGHT_DIRECT_POWER_PER_DEGREE", "LIMELIGHT_DIRECT_MAX_POWER",
+            "LIMELIGHT_DIRECT_DEADBAND_DEGREES"
     };
 
     @Override
@@ -58,8 +61,8 @@ public class RobotTuning extends OpMode {
         turret = new Turret(robot);
         shooter = new Shooter(robot);
         if (robot.limelight != null) robot.limelight.start();
-        rampLeftPosition = RobotConfig.RAMP_LEFT_STOW;
-        rampRightPosition = RobotConfig.RAMP_RIGHT_STOW;
+        rampTravel = 0.0;
+        updateRampPositions();
         hoodPosition = clamp01(robot.hood.getPosition());
         telemetry.addLine("One-controller tuning ready. D-pad selects/adjusts; X fine, Y coarse.");
         telemetry.update();
@@ -91,21 +94,27 @@ public class RobotTuning extends OpMode {
                 robot.hood.setPosition(hoodPosition);
             }
         } else {
-            double rampNudge = gamepad1.right_stick_y * 0.005;
-            if (gamepad1.left_bumper) {
-                moveRampPairFromLeft(rampLeftPosition + rampNudge);
-            } else if (gamepad1.right_bumper) {
-                moveRampPairFromRight(rampRightPosition + rampNudge);
+            if (gamepad1.left_bumper || gamepad1.right_bumper) {
+                // Move one shared travel value between the synced stow pair and level pair.
+                // This prevents a tiny jog from turning a 0/0 stow into complementary extremes.
+                double rampStick = MecanumMath.deadband(gamepad1.right_stick_y,
+                        RobotConfig.STICK_DEADBAND);
+                rampTravel = clamp01(rampTravel + rampStick * 0.002);
             }
         }
-        robot.rampLeft.setPosition(rampLeftPosition);
-        robot.rampRight.setPosition(rampRightPosition);
+        updateRampPositions();
 
-        // Slide remains manual power; turret stick input edits the angle target only.
+        // Slide and R3-held turret controls apply direct motor power.
         if (gamepad1.left_stick_button) {
             slide.manual(MecanumMath.deadband(-gamepad1.left_stick_y, RobotConfig.STICK_DEADBAND));
         } else {
             slide.stop();
+        }
+        if (gamepad1.right_stick_button) {
+            turret.manualPower(MecanumMath.deadband(gamepad1.right_stick_x,
+                    RobotConfig.STICK_DEADBAND));
+        } else {
+            turret.releaseManualPower();
         }
         if (!gamepad1.right_stick_button) {
             if (turretTargetMode && gamepad1.dpad_left && !previousTurretLeft) {
@@ -136,9 +145,6 @@ public class RobotTuning extends OpMode {
         previousTurretRight = gamepad1.dpad_right;
         previousTurretHome = gamepad1.dpad_up;
         previousTurretFlip = turretFlipPressed;
-        if (gamepad1.right_stick_button) {
-            turret.manual(MecanumMath.deadband(gamepad1.right_stick_x, RobotConfig.STICK_DEADBAND));
-        }
         turret.update();
 
         // Bench tuning lets Circle open the gate at any RPM; releasing it selects GATE_CLOSED.
@@ -151,13 +157,14 @@ public class RobotTuning extends OpMode {
         telemetry.addLine("D-pad up/down selects; left/right adjusts. X fine, Y coarse; default step=1.");
         telemetry.addLine("Hold RT + D-pad L/R for small turret steps; RT + D-pad up returns to zero.");
         telemetry.addLine("Hold RT + Circle to flip between wide targets inside both turret limits.");
-        telemetry.addLine("LB/RB + right stick Y jog both mirrored ramp servos together.");
-        telemetry.addLine("Ramp pair uses complementary targets; D-pad edits stow/level together.");
+        telemetry.addLine("Hold LB/RB + right stick Y slowly: down toward level, up toward stow.");
+        telemetry.addLine("Ramp stow stays fixed at 0/0; select RAMP_LEVEL_PAIR to tune level (use X fine).");
         telemetry.addLine("Hold LT + right stick Y to jog hood; range is 0 down to 1 up.");
         telemetry.addLine("Press and hold a stick down while moving it to jog slide/turret.");
         telemetry.addLine("Hold bottom Cross/X (FTC A) to spin launcher.");
         telemetry.addLine("Hold Circle/O (FTC B) without RT to test gate open; release to close.");
-        telemetry.addLine("Hold R3 + right stick X to jog the target angle; release to hold it.");
+        telemetry.addLine("Hold R3 + right stick X for direct turret power; release to hold angle.");
+        telemetry.addLine("Limelight uses tx power; tune its gain, cap, and deadband in the final settings.");
         telemetry.addData("Slide encoder", slide.position());
         double turretAngle = turret.degrees();
         double turretTarget = turret.target();
@@ -181,6 +188,11 @@ public class RobotTuning extends OpMode {
                 hoodPosition, RobotConfig.HOOD_POSITION);
         telemetry.addData("Launcher RPM", "%.0f (ready=%s)", shooter.rpm(), shooter.ready());
         telemetry.addData("Ramp servo positions", "L %.3f / R %.3f", rampLeftPosition, rampRightPosition);
+        telemetry.addData("Ramp travel", "%.1f%% (0%% stow, 100%% level)", rampTravel * 100.0);
+        telemetry.addData("Limelight power settings", "%.3f/deg, cap %.2f, deadband %.1f deg",
+                RobotConfig.LIMELIGHT_DIRECT_POWER_PER_DEGREE,
+                RobotConfig.LIMELIGHT_DIRECT_MAX_POWER,
+                RobotConfig.LIMELIGHT_DIRECT_DEADBAND_DEGREES);
         if (selected == 7 || selected == 8) {
             telemetry.addData("Copy values", "%s", copyValue());
         } else {
@@ -209,9 +221,7 @@ public class RobotTuning extends OpMode {
                             RobotConfig.TURRET_MIN_DEGREES + delta)); break;
             case 5: RobotConfig.TURRET_FLOWER_DEGREES += delta; break;
             case 6: RobotConfig.TURRET_KP = Math.max(0.0, RobotConfig.TURRET_KP + delta * 0.0001); break;
-            case 7:
-                setRampStowPairFromLeft(RobotConfig.RAMP_LEFT_STOW + delta * 0.01);
-                break;
+            case 7: break; // The synced 0/0 stow reference is fixed during ramp tuning.
             case 8:
                 setRampLevelPairFromLeft(RobotConfig.RAMP_LEFT_LEVEL + delta * 0.01);
                 break;
@@ -222,8 +232,8 @@ public class RobotTuning extends OpMode {
             case 13: RobotConfig.FEED_OPEN_SECONDS = Math.max(0.01, RobotConfig.FEED_OPEN_SECONDS + delta * 0.01); break;
             case 14: RobotConfig.FEED_GAP_SECONDS = Math.max(0.01, RobotConfig.FEED_GAP_SECONDS + delta * 0.01); break;
             case 15: RobotConfig.TURRET_MAX_POWER = clamp01(RobotConfig.TURRET_MAX_POWER + delta * 0.05); break;
-            case 16: RobotConfig.TURRET_MANUAL_TARGET_RATE_DEG_PER_SEC = Math.max(0.0,
-                    RobotConfig.TURRET_MANUAL_TARGET_RATE_DEG_PER_SEC + delta * 10.0); break;
+            case 16: RobotConfig.TURRET_MANUAL_MAX_POWER = clamp01(
+                    RobotConfig.TURRET_MANUAL_MAX_POWER + delta * 0.05); break;
             case 17: RobotConfig.TURRET_TOLERANCE_DEGREES = Math.max(0.0,
                     RobotConfig.TURRET_TOLERANCE_DEGREES + delta * 0.1); break;
             case 18: RobotConfig.TURRET_TEST_STEP_DEGREES = Math.max(0.1,
@@ -242,6 +252,12 @@ public class RobotTuning extends OpMode {
                             RobotConfig.TURRET_MAX_DEGREES + delta)); break;
             case 24: RobotConfig.TURRET_PROFILE_BRAKE_ACCEL_DEG_PER_SEC_SQ = Math.max(1.0,
                     RobotConfig.TURRET_PROFILE_BRAKE_ACCEL_DEG_PER_SEC_SQ + delta * 10.0); break;
+            case 25: RobotConfig.LIMELIGHT_DIRECT_POWER_PER_DEGREE = Math.max(-1.0,
+                    Math.min(1.0, RobotConfig.LIMELIGHT_DIRECT_POWER_PER_DEGREE + delta * 0.005)); break;
+            case 26: RobotConfig.LIMELIGHT_DIRECT_MAX_POWER = clamp01(
+                    RobotConfig.LIMELIGHT_DIRECT_MAX_POWER + delta * 0.05); break;
+            case 27: RobotConfig.LIMELIGHT_DIRECT_DEADBAND_DEGREES = Math.max(0.0,
+                    RobotConfig.LIMELIGHT_DIRECT_DEADBAND_DEGREES + delta * 0.1); break;
             default: break;
         }
     }
@@ -264,7 +280,7 @@ public class RobotTuning extends OpMode {
             case 13: return RobotConfig.FEED_OPEN_SECONDS;
             case 14: return RobotConfig.FEED_GAP_SECONDS;
             case 15: return RobotConfig.TURRET_MAX_POWER;
-            case 16: return RobotConfig.TURRET_MANUAL_TARGET_RATE_DEG_PER_SEC;
+            case 16: return RobotConfig.TURRET_MANUAL_MAX_POWER;
             case 17: return RobotConfig.TURRET_TOLERANCE_DEGREES;
             case 18: return RobotConfig.TURRET_TEST_STEP_DEGREES;
             case 19: return RobotConfig.TURRET_MIN_POWER;
@@ -273,6 +289,9 @@ public class RobotTuning extends OpMode {
             case 22: return RobotConfig.TURRET_PROFILE_ACCEL_DEG_PER_SEC_SQ;
             case 23: return RobotConfig.TURRET_MAX_DEGREES;
             case 24: return RobotConfig.TURRET_PROFILE_BRAKE_ACCEL_DEG_PER_SEC_SQ;
+            case 25: return RobotConfig.LIMELIGHT_DIRECT_POWER_PER_DEGREE;
+            case 26: return RobotConfig.LIMELIGHT_DIRECT_MAX_POWER;
+            case 27: return RobotConfig.LIMELIGHT_DIRECT_DEADBAND_DEGREES;
             default: return 0.0;
         }
     }
@@ -292,28 +311,22 @@ public class RobotTuning extends OpMode {
         return String.format(Locale.US, "%.4f", value(selected));
     }
 
-    private void setRampStowPairFromLeft(double leftPosition) {
-        RobotConfig.RAMP_LEFT_STOW = clamp01(leftPosition);
-        RobotConfig.RAMP_RIGHT_STOW = 1.0 - RobotConfig.RAMP_LEFT_STOW;
-        rampLeftPosition = RobotConfig.RAMP_LEFT_STOW;
-        rampRightPosition = RobotConfig.RAMP_RIGHT_STOW;
-    }
-
     private void setRampLevelPairFromLeft(double leftPosition) {
         RobotConfig.RAMP_LEFT_LEVEL = clamp01(leftPosition);
         RobotConfig.RAMP_RIGHT_LEVEL = 1.0 - RobotConfig.RAMP_LEFT_LEVEL;
-        rampLeftPosition = RobotConfig.RAMP_LEFT_LEVEL;
-        rampRightPosition = RobotConfig.RAMP_RIGHT_LEVEL;
     }
 
-    private void moveRampPairFromLeft(double leftPosition) {
-        rampLeftPosition = clamp01(leftPosition);
-        rampRightPosition = 1.0 - rampLeftPosition;
+    private void updateRampPositions() {
+        rampLeftPosition = interpolate(RobotConfig.RAMP_LEFT_STOW,
+                RobotConfig.RAMP_LEFT_LEVEL, rampTravel);
+        rampRightPosition = interpolate(RobotConfig.RAMP_RIGHT_STOW,
+                RobotConfig.RAMP_RIGHT_LEVEL, rampTravel);
+        robot.rampLeft.setPosition(clamp01(rampLeftPosition));
+        robot.rampRight.setPosition(clamp01(rampRightPosition));
     }
 
-    private void moveRampPairFromRight(double rightPosition) {
-        rampRightPosition = clamp01(rightPosition);
-        rampLeftPosition = 1.0 - rampRightPosition;
+    private static double interpolate(double start, double end, double fraction) {
+        return start + (end - start) * fraction;
     }
 
     /** Tick values only move in whole steps, so a fine step still changes them by one. */

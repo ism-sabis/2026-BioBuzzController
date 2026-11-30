@@ -9,8 +9,6 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
  */
 @TeleOp(name = "BioBuzz TeleOp", group = "BioBuzz")
 public class BioBuzzTeleOp extends LinearOpMode {
-    private enum Alliance { RED, BLUE }
-
     private RobotHardware robot;
     private Drive drive;
     private Slide slide;
@@ -18,7 +16,7 @@ public class BioBuzzTeleOp extends LinearOpMode {
     private Shooter shooter;
     private Ramp ramp;
 
-    private Alliance alliance = Alliance.BLUE;
+    private AllianceSelection.Alliance alliance;
     private boolean flowerMode;
     private boolean previousDriveY;
     private boolean previousDriveBack;
@@ -29,11 +27,13 @@ public class BioBuzzTeleOp extends LinearOpMode {
     private boolean previousB;
     private boolean previousX;
     private boolean previousY;
+    private boolean previousManualEnabled;
     private long previousLoopNanos;
     private double loopMillis;
 
     @Override
     public void runOpMode() {
+        alliance = AllianceSelection.load(hardwareMap.appContext);
         robot = new RobotHardware(hardwareMap);
         robot.initialize();
         drive = new Drive(robot);
@@ -42,16 +42,16 @@ public class BioBuzzTeleOp extends LinearOpMode {
         shooter = new Shooter(robot);
         ramp = new Ramp(robot);
         if (robot.limelight != null) {
-            robot.limelight.pipelineSwitch(RobotConfig.BLUE_LIMELIGHT_PIPELINE);
+            robot.limelight.pipelineSwitch(pipelineForAlliance(alliance));
             robot.limelight.start();
         }
 
         while (!isStarted() && !isStopRequested()) {
             robot.clearBulkCache();
             if (gamepad1.dpad_left) {
-                setAlliance(Alliance.RED);
+                setAlliance(AllianceSelection.Alliance.RED);
             } else if (gamepad1.dpad_right) {
-                setAlliance(Alliance.BLUE);
+                setAlliance(AllianceSelection.Alliance.BLUE);
             }
             if (gamepad1.x && !previousInitX) {
                 robot.rezeroMechanisms();
@@ -99,21 +99,28 @@ public class BioBuzzTeleOp extends LinearOpMode {
         if (robot.limelight != null) robot.limelight.stop();
     }
 
-    private void setAlliance(Alliance nextAlliance) {
+    private void setAlliance(AllianceSelection.Alliance nextAlliance) {
         if (alliance == nextAlliance) return;
         alliance = nextAlliance;
+        AllianceSelection.save(hardwareMap.appContext, nextAlliance);
         if (robot.limelight != null) {
-            robot.limelight.pipelineSwitch(nextAlliance == Alliance.RED
-                    ? RobotConfig.RED_LIMELIGHT_PIPELINE : RobotConfig.BLUE_LIMELIGHT_PIPELINE);
+            robot.limelight.pipelineSwitch(pipelineForAlliance(nextAlliance));
         }
     }
 
+    private int pipelineForAlliance(AllianceSelection.Alliance selectedAlliance) {
+        return selectedAlliance == AllianceSelection.Alliance.RED
+                ? RobotConfig.RED_LIMELIGHT_PIPELINE : RobotConfig.BLUE_LIMELIGHT_PIPELINE;
+    }
+
     private int minTagId() {
-        return alliance == Alliance.RED ? RobotConfig.RED_TAG_MIN_ID : RobotConfig.BLUE_TAG_MIN_ID;
+        return alliance == AllianceSelection.Alliance.RED
+                ? RobotConfig.RED_TAG_MIN_ID : RobotConfig.BLUE_TAG_MIN_ID;
     }
 
     private int maxTagId() {
-        return alliance == Alliance.RED ? RobotConfig.RED_TAG_MAX_ID : RobotConfig.BLUE_TAG_MAX_ID;
+        return alliance == AllianceSelection.Alliance.RED
+                ? RobotConfig.RED_TAG_MAX_ID : RobotConfig.BLUE_TAG_MAX_ID;
     }
 
     private void updateDrive() {
@@ -152,7 +159,7 @@ public class BioBuzzTeleOp extends LinearOpMode {
                 <= RobotConfig.FLOWER_UNLOCK_REMAINING_SECONDS;
     }
 
-    /** Manual overrides (hold Gamepad 2 left stick button), then slide and turret positioning. */
+    /** Manual overrides (hold Gamepad 2 left stick button), including direct turret motor power. */
     private void updateMechanisms() {
         boolean manualEnabled = gamepad2.left_stick_button;
         double slideStick = manualEnabled
@@ -182,13 +189,16 @@ public class BioBuzzTeleOp extends LinearOpMode {
         }
 
         if (manualEnabled) {
-            turret.manual(turretStick);
-        } else if (!flowerMode) {
-            // Flower mode owns the turret target; otherwise the Limelight does.
-            turret.trackTag(minTagId(), maxTagId());
+            turret.manualPower(turretStick);
+        } else {
+            if (previousManualEnabled) turret.releaseManualPower();
+            if (!flowerMode) {
+                // Flower mode owns the turret target; otherwise the Limelight does.
+                turret.trackTag(minTagId(), maxTagId());
+            }
+            turret.update();
         }
-        // Manual stick input changes the angle target; every mode uses the same profiled controller.
-        turret.update();
+        previousManualEnabled = manualEnabled;
     }
 
     private void updateShooter(double nowSeconds) {
@@ -217,14 +227,21 @@ public class BioBuzzTeleOp extends LinearOpMode {
         telemetry.addData("Match time remaining", "%.1f s", remaining);
         telemetry.addData("Slide", "%d ticks, target %d, max %d", slide.position(),
                 slide.target(), RobotConfig.SLIDE_MAX_TICKS);
-        telemetry.addData("Turret", "%.1f deg, target %.1f, limits [%.0f, %.0f]",
-                turret.degrees(), turret.target(), RobotConfig.TURRET_MIN_DEGREES,
-                RobotConfig.TURRET_MAX_DEGREES);
+        if (turret.limelightPowerActive()) {
+            telemetry.addData("Turret", "%.1f deg, Limelight power %.2f, limits [%.0f, %.0f]",
+                    turret.degrees(), turret.lastPowerRequest(), RobotConfig.TURRET_MIN_DEGREES,
+                    RobotConfig.TURRET_MAX_DEGREES);
+        } else {
+            telemetry.addData("Turret", "%.1f deg, target %.1f, limits [%.0f, %.0f]",
+                    turret.degrees(), turret.target(), RobotConfig.TURRET_MIN_DEGREES,
+                    RobotConfig.TURRET_MAX_DEGREES);
+        }
         telemetry.addData("Goal tag", "IDs %d-%d, %s", minTagId(), maxTagId(),
                 robot.limelight == null ? "Limelight not configured"
                         : turret.tagVisible()
-                        ? String.format("tracking %d tx=%.1f", turret.lastTagId(), turret.lastTx())
-                        : "not in view; holding last target");
+                        ? String.format("tracking %d tx=%.1f power=%.2f", turret.lastTagId(),
+                                turret.lastTx(), turret.lastPowerRequest())
+                        : "not in view; holding current angle");
         telemetry.addData("Ramp / gate", "%s / %s", ramp.isDeployed() ? "level" : "stowed",
                 shooter.gateOpen() ? "open" : "closed");
         telemetry.addData("Launcher", "%.0f / %.0f RPM, ready=%s, spinning=%s", shooter.rpm(),
