@@ -35,7 +35,8 @@ public final class Drive {
         strafe = MecanumMath.deadband(strafe, RobotConfig.STICK_DEADBAND) * scale;
         turn = MecanumMath.deadband(turn, RobotConfig.STICK_DEADBAND) * scale;
         if (fieldCentric) {
-            double heading = robot.imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS);
+            // The installed Hub reports the opposite yaw sign to fieldToRobot's CCW convention.
+            double heading = -robot.imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS);
             double[] rotated = MecanumMath.fieldToRobot(forward, strafe, heading);
             forward = rotated[0];
             strafe = rotated[1];

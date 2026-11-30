@@ -28,8 +28,8 @@ encoder ports, configured in
 The controller assumes the slide is fully retracted and turret is at its known home angle the
 first time an OpMode initializes after the app starts, and zeroes both encoders then. Later OpModes
 keep that zero. To zero them again, put both at home and press Gamepad 1 `X` during TeleOp init.
-The IMU orientation in `RobotHardware` assumes its logo faces up and USB faces forward; change it
-to match the installed Hub.
+The IMU orientation in `RobotHardware` matches the installed Hub: logo facing the robot's left,
+USB facing up.
 
 ## Driver controls
 
@@ -55,11 +55,14 @@ Flower activation is locked until the final 60 seconds of a 120-second TeleOp by
 `RobotConfig.FLOWER_LOCKOUT_ENABLED` false to disable that lockout. Ramp movement is independent of
 Flower mode.
 
-When the Limelight 3A is configured, it is mounted on the turret. The turret only aims at your
-alliance's HIVE tags: IDs 30-37 on Red and 38-45 on Blue (`RED_TAG_MIN_ID`/`MAX_ID` and
-`BLUE_TAG_MIN_ID`/`MAX_ID` in `RobotConfig`). Narrow a range to one sticker's four IDs to aim at a
-single CELL. Stale or missing detections stop vision power and hold the current angle. Set the Red
-and Blue pipeline indexes to match the Limelight configuration.
+When the Limelight 3A is configured, the turret starts by aiming at the alliance's scoring HIVE
+tags. If field pose aiming is calibrated and enabled, crossing midfield switches it to the
+audience HIVE tags; crossing back switches to scoring again. A fresh tag pose is combined with
+drive encoder distance and IMU heading so the turret can keep pointing at the last observed target
+until it reacquires a tag or switches HIVE groups. The field-pose mode stays off until its drive scale,
+start-to-midfield distance, and camera-on-turret transform are calibrated in `RobotConfig` and
+`PedroPathingConfig`. With that mode off, live `tx` aiming works as before and a lost tag holds the
+current turret angle. Set the Red and Blue pipeline indexes to match the Limelight configuration.
 
 ## Build and deploy with ADB
 

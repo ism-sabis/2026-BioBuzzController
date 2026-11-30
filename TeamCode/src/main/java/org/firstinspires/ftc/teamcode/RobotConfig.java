@@ -71,19 +71,44 @@ public final class RobotConfig {
     public static double LIMELIGHT_DIRECT_DEADBAND_DEGREES = 1.0;
     /** Camera frames older than this are ignored. */
     public static double LIMELIGHT_MAX_STALENESS_MS = 250.0;
-    /**
-     * AprilTag IDs the turret may aim at for each alliance (inclusive range). The turret aims at
-     * the largest tag in view inside the range and ignores every other tag. BIOBUZZ stickers:
-     *   RED SCORING 30-33, RED AUDIENCE 34-37, BLUE AUDIENCE 38-41, BLUE SCORING 42-45.
-     * The defaults allow both of an alliance's CELLS. To aim at one CELL only, narrow the range
-     * (for example 30 and 33 for RED SCORING).
-     */
+    /** Optional extra ID filters; the active HIVE group is selected separately below. */
     public static int RED_TAG_MIN_ID = 30;
     public static int RED_TAG_MAX_ID = 37;
     public static int BLUE_TAG_MIN_ID = 38;
     public static int BLUE_TAG_MAX_ID = 45;
+    public static int RED_SCORING_TAG_MIN_ID = 30;
+    public static int RED_SCORING_TAG_MAX_ID = 33;
+    public static int RED_AUDIENCE_TAG_MIN_ID = 34;
+    public static int RED_AUDIENCE_TAG_MAX_ID = 37;
+    public static int BLUE_AUDIENCE_TAG_MIN_ID = 38;
+    public static int BLUE_AUDIENCE_TAG_MAX_ID = 41;
+    public static int BLUE_SCORING_TAG_MIN_ID = 42;
+    public static int BLUE_SCORING_TAG_MAX_ID = 45;
     public static int RED_LIMELIGHT_PIPELINE = 0;
     public static int BLUE_LIMELIGHT_PIPELINE = 0;
+
+    /**
+     * Optional pose-based HIVE switching and Limelight dropout prediction. Leave disabled until
+     * drive encoder scales, the starting-to-midfield distance, and the camera-on-turret geometry
+     * have been measured. Live Limelight tx aiming still works while this is disabled.
+     */
+    public static boolean FIELD_AIM_ENABLED = false;
+    public static boolean LIMELIGHT_CAMERA_TRANSFORM_CALIBRATED = false;
+    /** Distance in inches from the TeleOp start pose to the field midpoint, along start-forward. */
+    public static double FIELD_MIDPOINT_FROM_START_INCHES = 0.0;
+    /** The two HIVE groups switch only after clearing this distance around the midpoint. */
+    public static double HIVE_SWITCH_HYSTERESIS_INCHES = 8.0;
+    /** Fusion glass-center estimate at encoder zero; negative forward means behind the axis. */
+    public static double LIMELIGHT_CAMERA_FORWARD_OFFSET_INCHES = -4.465;
+    /** Fusion glass-center estimate at encoder zero; positive is robot-right. */
+    public static double LIMELIGHT_CAMERA_RIGHT_OFFSET_INCHES = 0.295;
+    /** User reports the Limelight faces backward when turret encoder angle is zero. */
+    public static double LIMELIGHT_CAMERA_YAW_OFFSET_DEGREES = 180.0;
+    /** Reject implausibly short/long camera-space tag range when recording a field target. */
+    public static double LIMELIGHT_FIELD_TARGET_MIN_RANGE_INCHES = 4.0;
+    public static double LIMELIGHT_FIELD_TARGET_MAX_RANGE_INCHES = 180.0;
+    /** Optional pose-prediction timeout; 0 keeps predicting until a tag returns or HIVE changes. */
+    public static double FIELD_AIM_MAX_DROPOUT_SECONDS = 0.0;
 
     // ---- Ramp and gate servos ----
     // Both ramp servos start at zero; RobotHardware reverses the mirrored left servo direction.

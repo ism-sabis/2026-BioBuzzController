@@ -151,8 +151,8 @@ public final class RobotHardware {
         odometryRight.setMode(DigitalChannel.Mode.INPUT);
 
         imu.initialize(new IMU.Parameters(new RevHubOrientationOnRobot(
-                RevHubOrientationOnRobot.LogoFacingDirection.UP,
-                RevHubOrientationOnRobot.UsbFacingDirection.FORWARD)));
+                RevHubOrientationOnRobot.LogoFacingDirection.LEFT,
+                RevHubOrientationOnRobot.UsbFacingDirection.UP)));
     }
 
     /** Makes the current slide and turret positions the new zero. They must be at home. */

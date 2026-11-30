@@ -6,3 +6,4 @@
 - [ ] Tune Limelight direct-power sign, gain, cap, and deadband; confirm the observed tag IDs and pipelines.
 - [ ] Confirm the launcher motor model and gear ratio, then validate its `6000 RPM` unloaded test target.
 - [ ] Measure Pedro forward, strafe, and turn scales on the foam tile; retune on the official field.
+- [ ] Measure the Limelight transform from turret axis, verify pose prediction on the foam tile, and set the start-to-midfield distance before enabling pose-based HIVE switching.

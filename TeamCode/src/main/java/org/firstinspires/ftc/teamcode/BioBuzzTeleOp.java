@@ -15,9 +15,11 @@ public class BioBuzzTeleOp extends LinearOpMode {
     private Turret turret;
     private Shooter shooter;
     private Ramp ramp;
+    private FieldPoseEstimator fieldPose;
 
     private AllianceSelection.Alliance alliance;
     private boolean flowerMode;
+    private boolean audienceHive;
     private boolean previousDriveY;
     private boolean previousDriveBack;
     private boolean previousInitX;
@@ -41,6 +43,7 @@ public class BioBuzzTeleOp extends LinearOpMode {
         turret = new Turret(robot);
         shooter = new Shooter(robot);
         ramp = new Ramp(robot);
+        fieldPose = new FieldPoseEstimator(robot);
         if (robot.limelight != null) {
             robot.limelight.pipelineSwitch(pipelineForAlliance(alliance));
             robot.limelight.start();
@@ -62,7 +65,9 @@ public class BioBuzzTeleOp extends LinearOpMode {
 
             telemetry.addLine("Gamepad 1 D-pad left = Red, right = Blue");
             telemetry.addData("Alliance", alliance);
-            telemetry.addData("Goal tags", "%d-%d", minTagId(), maxTagId());
+            telemetry.addData("Starting HIVE", "Scoring, tags %d-%d", minTagId(), maxTagId());
+            telemetry.addData("Pose-based aiming", fieldAimReadiness());
+            telemetry.addLine("At start, face toward midfield; local pose starts at (0, 0).");
             telemetry.addData("Slide / turret zero", robot.zeroedThisInit()
                     ? "set during this init" : "kept from an earlier OpMode");
             telemetry.addData("Slide / turret now", "%d ticks / %.1f deg", slide.position(),
@@ -79,10 +84,13 @@ public class BioBuzzTeleOp extends LinearOpMode {
         }
 
         drive.resetHeading();
+        fieldPose.reset();
         resetRuntime();
         previousLoopNanos = System.nanoTime();
         while (opModeIsActive()) {
             robot.clearBulkCache();
+            fieldPose.update();
+            updateHiveZone();
             long now = System.nanoTime();
             loopMillis = (now - previousLoopNanos) / 1.0e6;
             previousLoopNanos = now;
@@ -114,13 +122,64 @@ public class BioBuzzTeleOp extends LinearOpMode {
     }
 
     private int minTagId() {
-        return alliance == AllianceSelection.Alliance.RED
-                ? RobotConfig.RED_TAG_MIN_ID : RobotConfig.BLUE_TAG_MIN_ID;
+        int hiveMin;
+        if (alliance == AllianceSelection.Alliance.RED) {
+            hiveMin = audienceHive ? RobotConfig.RED_AUDIENCE_TAG_MIN_ID
+                    : RobotConfig.RED_SCORING_TAG_MIN_ID;
+            return Math.max(hiveMin, RobotConfig.RED_TAG_MIN_ID);
+        }
+        hiveMin = audienceHive ? RobotConfig.BLUE_AUDIENCE_TAG_MIN_ID
+                : RobotConfig.BLUE_SCORING_TAG_MIN_ID;
+        return Math.max(hiveMin, RobotConfig.BLUE_TAG_MIN_ID);
     }
 
     private int maxTagId() {
-        return alliance == AllianceSelection.Alliance.RED
-                ? RobotConfig.RED_TAG_MAX_ID : RobotConfig.BLUE_TAG_MAX_ID;
+        int hiveMax;
+        if (alliance == AllianceSelection.Alliance.RED) {
+            hiveMax = audienceHive ? RobotConfig.RED_AUDIENCE_TAG_MAX_ID
+                    : RobotConfig.RED_SCORING_TAG_MAX_ID;
+            return Math.min(hiveMax, RobotConfig.RED_TAG_MAX_ID);
+        }
+        hiveMax = audienceHive ? RobotConfig.BLUE_AUDIENCE_TAG_MAX_ID
+                : RobotConfig.BLUE_SCORING_TAG_MAX_ID;
+        return Math.min(hiveMax, RobotConfig.BLUE_TAG_MAX_ID);
+    }
+
+    private void updateHiveZone() {
+        if (!fieldAimActive()) return;
+        double midpoint = RobotConfig.FIELD_MIDPOINT_FROM_START_INCHES;
+        double hysteresis = Math.max(0.0, RobotConfig.HIVE_SWITCH_HYSTERESIS_INCHES);
+        if (!audienceHive && fieldPose.xForward() >= midpoint + hysteresis) {
+            audienceHive = true;
+        } else if (audienceHive && fieldPose.xForward() <= midpoint - hysteresis) {
+            audienceHive = false;
+        }
+    }
+
+    private boolean fieldAimActive() {
+        return RobotConfig.FIELD_AIM_ENABLED
+                && fieldPose != null
+                && fieldPose.isCalibrated()
+                && Math.abs(PedroPathingConfig.FORWARD_TICKS_TO_INCHES) > 1.0e-9
+                && Math.abs(PedroPathingConfig.STRAFE_TICKS_TO_INCHES) > 1.0e-9
+                && RobotConfig.FIELD_MIDPOINT_FROM_START_INCHES > 0.0
+                && RobotConfig.LIMELIGHT_CAMERA_TRANSFORM_CALIBRATED;
+    }
+
+    private String fieldAimReadiness() {
+        if (!RobotConfig.FIELD_AIM_ENABLED) return "off in RobotConfig";
+        if (!fieldPose.isCalibrated()) return "waiting for drive scale calibration";
+        if (Math.abs(PedroPathingConfig.FORWARD_TICKS_TO_INCHES) <= 1.0e-9
+                || Math.abs(PedroPathingConfig.STRAFE_TICKS_TO_INCHES) <= 1.0e-9) {
+            return "drive scale is zero";
+        }
+        if (RobotConfig.FIELD_MIDPOINT_FROM_START_INCHES <= 0.0) {
+            return "set start-to-midfield distance";
+        }
+        if (!RobotConfig.LIMELIGHT_CAMERA_TRANSFORM_CALIBRATED) {
+            return "waiting for camera geometry calibration";
+        }
+        return "active";
     }
 
     private void updateDrive() {
@@ -130,7 +189,8 @@ public class BioBuzzTeleOp extends LinearOpMode {
         previousDriveBack = gamepad1.back;
 
         double scale = gamepad1.right_bumper ? RobotConfig.DRIVE_SLOW_SCALE : 1.0;
-        drive.drive(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x, scale);
+        drive.drive(-gamepad1.left_stick_y, -gamepad1.left_stick_x, -gamepad1.right_stick_x,
+                scale);
     }
 
     private void updateModeButtons() {
@@ -194,7 +254,7 @@ public class BioBuzzTeleOp extends LinearOpMode {
             if (previousManualEnabled) turret.releaseManualPower();
             if (!flowerMode) {
                 // Flower mode owns the turret target; otherwise the Limelight does.
-                turret.trackTag(minTagId(), maxTagId());
+                turret.trackTag(minTagId(), maxTagId(), fieldPose, fieldAimActive());
             }
             turret.update();
         }
@@ -241,7 +301,13 @@ public class BioBuzzTeleOp extends LinearOpMode {
                         : turret.tagVisible()
                         ? String.format("tracking %d tx=%.1f power=%.2f", turret.lastTagId(),
                                 turret.lastTx(), turret.lastPowerRequest())
-                        : "not in view; holding current angle");
+                        : turret.limelightStatus());
+        telemetry.addData("HIVE / pose aim", "%s / %s", audienceHive ? "Audience" : "Scoring",
+                fieldAimReadiness());
+        telemetry.addData("Local pose", "forward %.1f, right %.1f %s; heading %.1f deg",
+                fieldPose.xForward(), fieldPose.yRight(), fieldPose.positionUnits(),
+                Math.toDegrees(fieldPose.headingRadians()));
+        telemetry.addData("Limelight diagnostic", "%s", turret.limelightStatus());
         telemetry.addData("Ramp / gate", "%s / %s", ramp.isDeployed() ? "level" : "stowed",
                 shooter.gateOpen() ? "open" : "closed");
         telemetry.addData("Launcher", "%.0f / %.0f RPM, ready=%s, spinning=%s", shooter.rpm(),

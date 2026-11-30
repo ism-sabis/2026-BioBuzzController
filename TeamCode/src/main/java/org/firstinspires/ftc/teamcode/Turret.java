@@ -2,6 +2,11 @@ package org.firstinspires.ftc.teamcode;
 
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
+import org.firstinspires.ftc.robotcore.external.navigation.Position;
+
+import java.util.List;
 
 /** Turret: profiled Flower positions, direct Limelight tracking, and direct manual power. */
 public final class Turret {
@@ -10,6 +15,7 @@ public final class Turret {
     private boolean tagVisible;
     private int lastTagId = -1;
     private double lastTx;
+    private String limelightStatus = "not checked yet";
     private double lastPowerRequest;
     private boolean profileInitialized;
     private double profilePositionDegrees;
@@ -17,6 +23,14 @@ public final class Turret {
     private long lastProfileUpdateNanos;
     private boolean manualPowerActive;
     private boolean limelightPowerActive;
+    private boolean fieldPredictionActive;
+    private double fieldTargetX;
+    private double fieldTargetY;
+    private long fieldTargetObservedNanos;
+    private int fieldTargetId = -1;
+    private boolean fieldTargetValid;
+    private int activeTagMin = Integer.MIN_VALUE;
+    private int activeTagMax = Integer.MIN_VALUE;
 
     public Turret(RobotHardware robot) {
         this.robot = robot;
@@ -42,6 +56,7 @@ public final class Turret {
 
     public void setTarget(double degrees) {
         limelightPowerActive = false;
+        fieldPredictionActive = false;
         targetDegrees = TurretMath.boundTarget(degrees, RobotConfig.TURRET_MIN_DEGREES,
                 RobotConfig.TURRET_MAX_DEGREES);
     }
@@ -57,6 +72,11 @@ public final class Turret {
 
     public double lastTx() {
         return lastTx;
+    }
+
+    /** Latest frame/filter diagnosis for Driver Station telemetry. */
+    public String limelightStatus() {
+        return limelightStatus;
     }
 
     /** Last normalized power sent to the turret motor, for tuning telemetry. */
@@ -84,36 +104,69 @@ public final class Turret {
      * @param maxTagId highest AprilTag ID to aim at (inclusive)
      */
     public void trackTag(int minTagId, int maxTagId) {
+        trackTag(minTagId, maxTagId, null, false);
+    }
+
+    /**
+     * Tracks live Limelight error, and when enabled predicts the same target's turret angle from
+     * drive encoder/IMU pose after the camera loses it.
+     */
+    public void trackTag(int minTagId, int maxTagId, FieldPoseEstimator fieldPose,
+            boolean fieldAimEnabled) {
+        if (minTagId != activeTagMin || maxTagId != activeTagMax) {
+            fieldTargetValid = false;
+            fieldTargetId = -1;
+            activeTagMin = minTagId;
+            activeTagMax = maxTagId;
+        }
         tagVisible = false;
         if (robot.limelight == null) {
-            releaseLimelightPower();
+            handleMissingTag("Limelight not mapped", fieldPose, fieldAimEnabled);
             return;
         }
         LLResult result = robot.limelight.getLatestResult();
-        if (result == null || !result.isValid()) {
-            releaseLimelightPower();
+        if (result == null) {
+            handleMissingTag("no camera result", fieldPose, fieldAimEnabled);
+            return;
+        }
+        if (!result.isValid()) {
+            handleMissingTag("camera result invalid", fieldPose, fieldAimEnabled);
             return;
         }
         double stalenessMs = result.getStaleness();
         if (stalenessMs > RobotConfig.LIMELIGHT_MAX_STALENESS_MS) {
-            releaseLimelightPower();
+            handleMissingTag("frame stale: " + (int) stalenessMs + " ms", fieldPose,
+                    fieldAimEnabled);
+            return;
+        }
+
+        List<LLResultTypes.FiducialResult> detections = result.getFiducialResults();
+        if (detections == null || detections.isEmpty()) {
+            handleMissingTag("valid frame; no fiducials detected", fieldPose, fieldAimEnabled);
             return;
         }
 
         LLResultTypes.FiducialResult best = null;
-        for (LLResultTypes.FiducialResult tag : result.getFiducialResults()) {
+        StringBuilder detectedIds = new StringBuilder();
+        for (LLResultTypes.FiducialResult tag : detections) {
             int id = tag.getFiducialId();
+            if (detectedIds.length() > 0) detectedIds.append(',');
+            detectedIds.append(id);
             if (id < minTagId || id > maxTagId) continue;
             if (best == null || tag.getTargetArea() > best.getTargetArea()) best = tag;
         }
         if (best == null) {
-            releaseLimelightPower();
+            handleMissingTag("saw IDs [" + detectedIds + "] outside active range "
+                    + minTagId + "-" + maxTagId, fieldPose, fieldAimEnabled);
             return;
         }
+        if (fieldAimEnabled && fieldPose != null) rememberFieldTarget(best, fieldPose);
         tagVisible = true;
         lastTagId = best.getFiducialId();
         lastTx = best.getTargetXDegrees();
+        limelightStatus = "saw IDs [" + detectedIds + "]; tracking " + lastTagId;
         manualPowerActive = false;
+        fieldPredictionActive = false;
         limelightPowerActive = true;
         profileInitialized = false;
 
@@ -127,9 +180,99 @@ public final class Turret {
         robot.turret.setPower(lastPowerRequest);
     }
 
+    private void handleMissingTag(String reason, FieldPoseEstimator fieldPose,
+            boolean fieldAimEnabled) {
+        double maxDropoutSeconds = Math.max(0.0, RobotConfig.FIELD_AIM_MAX_DROPOUT_SECONDS);
+        boolean targetRecent = fieldTargetValid && (maxDropoutSeconds == 0.0
+                || (System.nanoTime() - fieldTargetObservedNanos)
+                <= maxDropoutSeconds * 1.0e9);
+        if (fieldAimEnabled && fieldPose != null && targetRecent) {
+            double predictedTarget = targetAngleToRememberedFieldPoint(fieldPose);
+            if (Double.isFinite(predictedTarget)) {
+                manualPowerActive = false;
+                if (limelightPowerActive) profileInitialized = false;
+                limelightPowerActive = false;
+                fieldPredictionActive = true;
+                targetDegrees = TurretMath.boundTarget(predictedTarget,
+                        RobotConfig.TURRET_MIN_DEGREES, RobotConfig.TURRET_MAX_DEGREES);
+                lastPowerRequest = 0.0;
+                limelightStatus = reason + "; predicting tag " + fieldTargetId + " from pose";
+                return;
+            }
+        }
+        if (fieldTargetValid && !targetRecent) {
+            fieldTargetValid = false;
+            reason += "; pose prediction expired";
+        }
+        limelightStatus = reason + "; holding current angle";
+        releaseLimelightPower();
+    }
+
+    /** Converts camera-relative tag position into the start-pose field frame. */
+    private void rememberFieldTarget(LLResultTypes.FiducialResult tag,
+            FieldPoseEstimator fieldPose) {
+        Pose3D targetPose = tag.getTargetPoseCameraSpace();
+        if (targetPose == null) return;
+        Position cameraTarget = targetPose.getPosition().toUnit(DistanceUnit.INCH);
+        double targetRight = cameraTarget.x;
+        double targetForward = cameraTarget.z;
+        double range = Math.hypot(targetRight, targetForward);
+        if (!Double.isFinite(range) || targetForward <= 0.0
+                || range < RobotConfig.LIMELIGHT_FIELD_TARGET_MIN_RANGE_INCHES
+                || range > RobotConfig.LIMELIGHT_FIELD_TARGET_MAX_RANGE_INCHES) {
+            return;
+        }
+
+        // Turret encoder-positive is clockwise; IMU-positive and the configured camera offset
+        // are counter-clockwise. Limelight camera +X points right and +Z points forward.
+        double turretHeading = fieldPose.headingRadians() - Math.toRadians(degrees());
+        double cameraHeading = turretHeading
+                + Math.toRadians(RobotConfig.LIMELIGHT_CAMERA_YAW_OFFSET_DEGREES);
+        double turretCos = Math.cos(turretHeading);
+        double turretSin = Math.sin(turretHeading);
+        double cameraX = fieldPose.xForward()
+                + RobotConfig.LIMELIGHT_CAMERA_FORWARD_OFFSET_INCHES * turretCos
+                + RobotConfig.LIMELIGHT_CAMERA_RIGHT_OFFSET_INCHES * turretSin;
+        double cameraY = fieldPose.yRight()
+                - RobotConfig.LIMELIGHT_CAMERA_FORWARD_OFFSET_INCHES * turretSin
+                + RobotConfig.LIMELIGHT_CAMERA_RIGHT_OFFSET_INCHES * turretCos;
+        double observedX = cameraX + targetForward * Math.cos(cameraHeading)
+                + targetRight * Math.sin(cameraHeading);
+        double observedY = cameraY - targetForward * Math.sin(cameraHeading)
+                + targetRight * Math.cos(cameraHeading);
+
+        if (fieldTargetValid && fieldTargetId == tag.getFiducialId()) {
+            // Damp pose noise for one sticker while letting the target move as its HIVE cell tips.
+            fieldTargetX += (observedX - fieldTargetX) * 0.30;
+            fieldTargetY += (observedY - fieldTargetY) * 0.30;
+        } else {
+            fieldTargetX = observedX;
+            fieldTargetY = observedY;
+        }
+        fieldTargetId = tag.getFiducialId();
+        fieldTargetValid = Double.isFinite(fieldTargetX) && Double.isFinite(fieldTargetY);
+        fieldTargetObservedNanos = System.nanoTime();
+    }
+
+    /** Calculates the turret-relative bearing to the last field target using the current pose. */
+    private double targetAngleToRememberedFieldPoint(FieldPoseEstimator fieldPose) {
+        double dx = fieldTargetX - fieldPose.xForward();
+        double dy = fieldTargetY - fieldPose.yRight();
+        double heading = fieldPose.headingRadians();
+        double forward = dx * Math.cos(heading) - dy * Math.sin(heading);
+        double right = dx * Math.sin(heading) + dy * Math.cos(heading);
+        if (!Double.isFinite(forward) || !Double.isFinite(right)
+                || Math.hypot(forward, right) < 0.5) {
+            return Double.NaN;
+        }
+        return Math.toDegrees(Math.atan2(right, forward))
+                + RobotConfig.LIMELIGHT_CAMERA_YAW_OFFSET_DEGREES;
+    }
+
     private void releaseLimelightPower() {
-        if (!limelightPowerActive) return;
+        if (!limelightPowerActive && !fieldPredictionActive) return;
         limelightPowerActive = false;
+        fieldPredictionActive = false;
         double current = degrees();
         targetDegrees = TurretMath.boundTarget(current, RobotConfig.TURRET_MIN_DEGREES,
                 RobotConfig.TURRET_MAX_DEGREES);
@@ -144,6 +287,7 @@ public final class Turret {
     public void manualPower(double stick) {
         manualPowerActive = true;
         limelightPowerActive = false;
+        fieldPredictionActive = false;
         profileInitialized = false;
         double current = degrees();
         targetDegrees = TurretMath.boundTarget(current, RobotConfig.TURRET_MIN_DEGREES,
@@ -160,6 +304,7 @@ public final class Turret {
         if (!manualPowerActive) return;
         manualPowerActive = false;
         limelightPowerActive = false;
+        fieldPredictionActive = false;
         double current = degrees();
         targetDegrees = TurretMath.boundTarget(current, RobotConfig.TURRET_MIN_DEGREES,
                 RobotConfig.TURRET_MAX_DEGREES);
@@ -265,6 +410,7 @@ public final class Turret {
     public void stop() {
         manualPowerActive = false;
         limelightPowerActive = false;
+        fieldPredictionActive = false;
         profileInitialized = false;
         profileVelocityDegreesPerSecond = 0.0;
         lastPowerRequest = 0.0;

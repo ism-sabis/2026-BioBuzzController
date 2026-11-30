@@ -229,7 +229,7 @@ Robot Configuration as `limelight`.
 | `hood` | `Servo` | Starts at `HOOD_POSITION` (`1.0`, maximum up) during INIT; range is 0 down to 1 up | Hood mechanism |
 | `odometryLeft` | `DigitalChannel` | Configured as `INPUT`; not decoded | Left odometry pod signal |
 | `odometryRight` | `DigitalChannel` | Configured as `INPUT`; not decoded | Right odometry pod signal |
-| `imu` | `IMU` | Logo up, USB forward; yaw reset at TeleOp start | Field centric drive heading |
+| `imu` | `IMU` | Logo faces robot left, USB faces up; yaw reset at TeleOp start | Field centric drive heading |
 | `limelight` | `Limelight3A` | Optional; pipeline selected when mapped | Fiducial target angle for turret |
 
 Drive motor directions are set from the raised-wheel Motor Test observation recorded above, and
@@ -386,9 +386,30 @@ the HIVE tips, so use them for aiming, not for robot position. To aim at one CEL
 alliance's range to that sticker's four IDs. Set the tag size to 3.25 in in the Limelight's
 AprilTag pipeline. If the turret turns away from the tag, make the gain negative.
 
-Frames older than `LIMELIGHT_MAX_STALENESS_MS` are ignored. If a valid matching tag disappears, the
-direct vision command stops and the turret holds the angle where tracking stopped. It does not
-estimate a field pose or range.
+At TeleOp start, the code selects the alliance's scoring HIVE tags. Pose-based switching can change
+to the audience HIVE after the robot crosses the midfield line, then back to scoring after it
+returns across a hysteresis band. This local field pose uses the robot's TeleOp start position as
+`(0, 0)`, with +X pointing where the robot faced at start and +Y to its right. Start facing toward
+midfield for the one-dimensional crossing check to match the field.
+
+`FIELD_AIM_ENABLED` defaults to false. It only becomes active when the Pedro forward and strafe
+encoder scales are marked calibrated, `FIELD_MIDPOINT_FROM_START_INCHES` is positive, and
+`LIMELIGHT_CAMERA_TRANSFORM_CALIBRATED` is true. While active, the code combines drive encoder
+translation, IMU heading, and Limelight camera-space tag position to remember a seen tag in local
+field coordinates. On a dropout it points the turret toward that stored point using the turret's
+position controller until it reacquires a tag or switches HIVE groups. The stored point updates
+while the tag remains visible, which lets it follow a HIVE CELL as it tips. HIVE IDs do not provide
+robot localization; encoder drift can accumulate during a long dropout, so this prediction is only
+for short gaps.
+
+Before enabling it, measure the forward and strafe scales with `Pedro Localization Check`; set
+`DRIVE_SCALE_CALIBRATED` only after those measurements pass. Measure the camera center offset from
+the turret rotation axis and its yaw offset with the turret at zero, then enter those values in
+`RobotConfig`. Measure the robot-center distance from the selected TeleOp starting position to
+midfield and enter it in `FIELD_MIDPOINT_FROM_START_INCHES`. Use the telemetry's local pose on the
+foam tile to check signs and drift before enabling the feature. On a dropout without a valid,
+recent field target, the turret holds its current angle. With field aiming disabled, Limelight
+tracking remains direct power from `tx`, and a missing tag holds the current angle.
 
 The Red and Blue pipeline settings both default to index `0`; set them to match the Limelight before
 using alliance selection.
@@ -482,6 +503,14 @@ claim about the final robot.
 | `LIMELIGHT_MAX_STALENESS_MS` | `250` | Camera frames older than this are ignored |
 | `RED_TAG_MIN_ID`, `RED_TAG_MAX_ID` | `30`, `37` | AprilTag IDs the turret aims at on Red |
 | `BLUE_TAG_MIN_ID`, `BLUE_TAG_MAX_ID` | `38`, `45` | AprilTag IDs the turret aims at on Blue |
+| `FIELD_AIM_ENABLED` | `false` | Enables encoder/IMU pose prediction and midpoint HIVE switching after calibration |
+| `FIELD_MIDPOINT_FROM_START_INCHES` | `0` | Start-pose distance to midfield; zero keeps pose aiming inactive |
+| `HIVE_SWITCH_HYSTERESIS_INCHES` | `8` | Buffer around midfield to avoid rapid HIVE switching |
+| `LIMELIGHT_CAMERA_TRANSFORM_CALIBRATED` | `false` | Confirms turret-axis-to-camera offsets have been measured |
+| `LIMELIGHT_CAMERA_FORWARD_OFFSET_INCHES` | `-4.465` | CAD glass-center estimate at encoder zero; negative means behind the turret axis |
+| `LIMELIGHT_CAMERA_RIGHT_OFFSET_INCHES` | `0.295` | CAD glass-center estimate at encoder zero; positive means robot-right |
+| `LIMELIGHT_CAMERA_YAW_OFFSET_DEGREES` | `180` | User-reported camera heading at turret encoder zero |
+| `FIELD_AIM_MAX_DROPOUT_SECONDS` | `0` | Optional prediction timeout; zero means keep predicting until reacquisition or HIVE switch |
 | `RED_LIMELIGHT_PIPELINE`, `BLUE_LIMELIGHT_PIPELINE` | `0`, `0` | Limelight pipeline indexes |
 | `RAMP_LEFT_STOW`, `RAMP_LEFT_LEVEL` | `0.0`, `0.483` | Left stow and provisional level target; startup is zero |
 | `RAMP_RIGHT_STOW`, `RAMP_RIGHT_LEVEL` | `0.0`, `0.517` | Right stow and provisional level target; startup is zero |
@@ -605,7 +634,9 @@ the separate speed-up acceleration and maximum velocity.
    indexes and 3.25 in tag size. Check the observed tag IDs, aim direction, direct-power response,
    stale-frame stop/angle hold, and interaction with manual turret control. Adjust
    `LIMELIGHT_DIRECT_POWER_PER_DEGREE` if tracking is too slow or turns away; keep the power cap low
-   until direction and deadband are confirmed.
+   until direction and deadband are confirmed. To prepare pose prediction, also measure the camera
+   center relative to the turret axis and camera yaw at turret zero, then verify signs against the
+   `Local pose` and `HIVE / pose aim` telemetry before enabling `FIELD_AIM_ENABLED`.
 11. **Collect a foam-tile Pedro baseline.** Measure the tile's actual length and mark a clear start
    pose facing Pedro +X. Run `Pedro Localization Check` with Gamepad 1 left bumper held for its 8%
    setting. Move forward along the tile by a measured distance, restart the check at the same origin,
@@ -618,7 +649,8 @@ the separate speed-up acceleration and maximum velocity.
    deltas. Set the sign so a positive turn command produces the expected Pedro heading. Repeat the
    checks, then save the foam-tile origin and scales in `PedroPathingConfig`. The foam tile gives a
    rough local baseline; verify its dimensions and retune the start pose and scales on the official
-   field.
+   field. The pose-based HIVE selector uses the forward and strafe scales and assumes the robot is
+   facing midfield at TeleOp start; set the measured start-to-midfield distance before enabling it.
 12. **Run integrated TeleOp checks.** Verify field/robot centric switch, heading reset, slow mode,
    alliance selection, Flower lockout and Start override, independent ramp behavior, turret
    unwinding at both limits, all feed counts, cancellation, and Back spin-down. Use two gamepads for
