@@ -110,22 +110,21 @@ public final class RobotConfig {
     /** Optional pose-prediction timeout; 0 keeps predicting until a tag returns or HIVE changes. */
     public static double FIELD_AIM_MAX_DROPOUT_SECONDS = 0.0;
 
-    // ---- Continuous-rotation flower ramp servos ----
-    /** Sprocket on each CRServo that drives the ramp gear. */
+    // ---- Positional flower-ramp servos ----
+    /** Drive gear attached to each ramp servo. */
     public static final int RAMP_DRIVE_GEAR_TEETH = 25;
-    /** Ramp gear driven by the CRServo sprocket. */
+    /** Ramp gear driven by the servo's drive gear. */
     public static final int RAMP_DRIVEN_GEAR_TEETH = 48;
-    /** Desired movement of the 48-tooth output gear from stow to deployed. */
+    /** Desired movement of the 48-tooth ramp gear from stow to deployed. */
     public static final double RAMP_TARGET_OUTPUT_DEGREES = 75.0;
-    /** Low power cap for manual tuning jogs. */
-    public static final double RAMP_JOG_MAX_POWER = 0.20;
-    /** Power used by the timed TeleOp ramp toggle after its duration is calibrated. */
-    public static double RAMP_MOVE_POWER = 0.20;
-    /**
-     * Seconds to run the CRServos for one 75-degree output movement. Zero disables the timed
-     * toggle until it is measured on the assembled robot.
-     */
-    public static double RAMP_MOVE_SECONDS = 0.0;
+    /** Configured positional servo travel from command 0.0 to 1.0. */
+    public static final double RAMP_SERVO_RANGE_DEGREES = 300.0;
+    public static double RAMP_LEFT_STOW = 0.0;
+    public static double RAMP_RIGHT_STOW = 0.0;
+    /** Left servo is software-reversed, so its command is complementary to the right side. */
+    public static double RAMP_RIGHT_LEVEL = RAMP_TARGET_OUTPUT_DEGREES
+            * RAMP_DRIVEN_GEAR_TEETH / RAMP_DRIVE_GEAR_TEETH / RAMP_SERVO_RANGE_DEGREES;
+    public static double RAMP_LEFT_LEVEL = 1.0 - RAMP_RIGHT_LEVEL;
     public static double GATE_CLOSED = 0.11;
     public static double GATE_OPEN = 0.38;
     /** Servo target for the hood: 0 is fully down and 1 is fully up. */

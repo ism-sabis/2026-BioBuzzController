@@ -18,7 +18,7 @@ called *starting estimates* below must be measured before relying on them near a
 | Turret | A rotating aiming mechanism | Direct manual and Limelight power; profiled encoder position for Flower targets |
 | Launcher | Ball launching motor | Hub velocity control to a target RPM; coasts when switched off |
 | Intake and gate | Ball transfer into the launcher | Timed feeding keeps the launcher-ready check; tuning has a manual gate test |
-| Ramp | Two mirrored continuous-rotation servos | Low-power jog; timed 75-degree output move awaits calibration |
+| Ramp | Two mirrored positional servos | Zero stow targets; paired level targets represent 75 degrees at the 48T gears |
 | Hood | One servo | Tuning jogs the position through its 0-to-1 command range |
 | Odometry | Left and right pods configured as digital devices | Inputs are mapped; pod encoder counts are not decoded yet |
 | IMU and optional Limelight | Heading and fiducial sensing | Yaw for field centric drive; goal tag horizontal angle for turret aim when the camera is configured |
@@ -186,7 +186,7 @@ numbers; configuration names preserve the reported camel case.
 | Expansion Hub | Motor 1 | `backLeft` |
 | Expansion Hub | Motor 2 | `intake` |
 | Expansion Hub | Motor 3 | `launcher` |
-| Expansion Hub | CRServo 1 | `rampLeft` |
+| Expansion Hub | Servo 1 | `rampLeft` |
 | Expansion Hub | Servo 5 | `launcherGate` |
 | Expansion Hub | Digital 0 | `odometryLeft` |
 | Control Hub | Motor 0 | `backboardSlide` |
@@ -194,7 +194,7 @@ numbers; configuration names preserve the reported camel case.
 | Control Hub | Motor 2 | `backRight` |
 | Control Hub | Motor 3 | `frontRight` |
 | Control Hub | Servo 4 | `hood` |
-| Control Hub | CRServo 5 | `rampRight` |
+| Control Hub | Servo 5 | `rampRight` |
 | Control Hub | Digital 0 | `odometryRight` |
 | Control Hub USB, top level | Ethernet Device | `limelight` (saved in `Mark III.xml`) |
 | Control Hub | Built-in | `imu` |
@@ -223,8 +223,8 @@ Robot Configuration as `limelight`.
 | `turret` | `DcMotorEx` | Encoder reset on first init, then `RUN_USING_ENCODER`; brakes at zero power | Aiming and Flower rotation |
 | `backboardSlide` | `DcMotorEx` | Reversed direction; encoder reset on first init, then `RUN_USING_ENCODER`; brakes at zero power | Slide position and manual motion; positive ticks mean extension |
 | `launcher` | `DcMotorEx` | `RUN_USING_ENCODER`; zero-power behavior `FLOAT` (coasts) | Launcher velocity control |
-| `rampLeft` | `CRServo` | Reversed direction; zero power at init | Left side of ramp |
-| `rampRight` | `CRServo` | Zero power at init | Right side of ramp |
+| `rampLeft` | `Servo` | Reversed direction; positioned at `RAMP_LEFT_STOW` (`0.0`) during init | Left side of ramp |
+| `rampRight` | `Servo` | Positioned at `RAMP_RIGHT_STOW` (`0.0`) during init | Right side of ramp |
 | `launcherGate` | `Servo` | Starts at `GATE_OPEN` during INIT and stays open through the active start until a gate command or feed request | Ball gate |
 | `hood` | `Servo` | Starts at `HOOD_POSITION` (`1.0`, maximum up) during INIT; range is 0 down to 1 up | Hood mechanism |
 | `odometryLeft` | `DigitalChannel` | Configured as `INPUT`; not decoded | Left odometry pod signal |
@@ -239,6 +239,13 @@ direction. Continuous servos have no position feedback, so init only stops them 
 or hold a stow angle. The source uses low-power manual jogs and leaves the timed toggle disabled
 until its run time is measured from a known stow mark. No duration has been measured and no code has
 been installed on the robot.
+
+**2026-11-30 — Flower ramp returned to positional servos:** The requested ramp devices are
+positional again, with both stow targets set to `0.0`. For the 25T drive and 48T driven gears, a
+75-degree output move needs 144 degrees of servo-shaft rotation. On a 300-degree servo range that
+is `0.48` command travel on the right and `0.52` on the software-reversed left. The user must
+mechanically index the horns so both sides align at their zero stow commands. The source has been
+changed; the Robot Configuration type and installed APK still need updating together before testing.
 
 Drive motor directions are set from the raised-wheel Motor Test observation recorded above, and
 the user confirmed all four wheels spun forward with their assigned controls after the correction.
@@ -290,7 +297,6 @@ The current slide and turret limits are software checks. They do not detect a ja
 | `Y` | Toggle field centric / robot centric; starts field centric |
 | `Back` | Reset field centric heading: the direction the robot faces now becomes field-forward |
 | During init, D-pad left/right | Select and save Red / Blue; switch to that alliance's Limelight pipeline |
-| D-pad down | Mark the ramp's current physical position as stow; do this only after placing it at its stow reference |
 | During init, `X` | Re-zero the slide and turret encoders (both must be at home) |
 | `Start` | Temporarily bypass Flower's time lockout while held |
 
@@ -308,10 +314,10 @@ clears the saved choice.
 | --- | --- |
 | `A` / `B` / `X` / `Y` | Start 1 / 2 / 3 / 4-ball feed sequence (ignored while `Start` is held, so pairing with Start+A/B does not fire) |
 | `LB` | Toggle Flower mode, subject to the time lockout when turning it on |
-| `RB` | Run the timed ramp movement; disabled until its duration is calibrated |
+| `RB` | Toggle ramp between stow and level positional targets |
 | Hold left stick button + left stick Y | Manually extend/retract the slide |
 | Hold left stick button + right stick X | Directly control turret motor power; release rebases automatic hold to its current angle |
-| Hold left stick button + D-pad up/down | Jog both ramps at low power toward level/stow |
+| Hold left stick button + D-pad up/down | Set the ramp to level/stow |
 | Hold left stick button + D-pad right/left | Open/close the gate; opening requires launcher-ready speed |
 | `Back` | Cancel remaining feeds, close the gate, stop intake, and let the launcher coast down |
 
@@ -430,13 +436,13 @@ the angle where tracking stopped.
 
 ### Ramp and gate
 
-Both ramp devices are continuous-rotation servos. Their 25T drive gears mesh with 48T ramp gears,
-so the output rotates opposite the servo shaft at a 25/48 ratio. A 75-degree output movement needs
-144 degrees of shaft rotation. The SDK cannot command a CRServo to an angle or read its angle; init
-stops both servos and cannot home them. Physically set the mechanism to its stow reference before
-relying on timed moves. `RAMP_MOVE_SECONDS` is zero by default, which disables the TeleOp toggle
-until its duration is measured. The pair runs together, with the left direction reversed for its
-mirrored mounting. Jog with the mechanism clear and stop before a hard stop or binding.
+Both ramp devices are positional servos. Their 25T drive gears mesh with 48T ramp gears, so the
+output rotates opposite the servo shaft at a 25/48 ratio. A 75-degree output movement needs 144
+degrees of servo-shaft rotation. With a 300-degree configured range, that corresponds to 0.48 of the
+command range on the right servo and 0.52 on the software-reversed left. Init commands both to
+stow (`0.0`). This target alone cannot mechanically align the horns: index each horn so the ramp
+sides line up at the zero commands. The level target is theoretical until checked with the linkage
+clear; tune the pair together and stop before binding.
 
 The gate starts at `GATE_OPEN` (`0.38`) during INIT and remains open through the active start until
 a gate command or feed request takes control. It uses `GATE_CLOSED` (`0.11`) when closed and after
@@ -522,9 +528,9 @@ claim about the final robot.
 | `RED_LIMELIGHT_PIPELINE`, `BLUE_LIMELIGHT_PIPELINE` | `0`, `0` | Limelight pipeline indexes |
 | `RAMP_DRIVE_GEAR_TEETH`, `RAMP_DRIVEN_GEAR_TEETH` | `25`, `48` | Gear tooth counts; output rotates opposite the input |
 | `RAMP_TARGET_OUTPUT_DEGREES` | `75` | Requested movement of the 48T ramp gear |
-| `RAMP_JOG_MAX_POWER` | `0.20` | Power cap for manual tuning jogs |
-| `RAMP_MOVE_POWER` | `0.20` | Timed movement power; tune after safe jog checks |
-| `RAMP_MOVE_SECONDS` | `0.0` | Duration for 75-degree output movement; zero disables timed toggle |
+| `RAMP_SERVO_RANGE_DEGREES` | `300` | Configured positional-servo travel used for the theoretical endpoint |
+| `RAMP_LEFT_STOW`, `RAMP_RIGHT_STOW` | `0.0`, `0.0` | Both init/stow commands |
+| `RAMP_LEFT_LEVEL`, `RAMP_RIGHT_LEVEL` | `0.52`, `0.48` | Starting paired targets for the 75-degree output move |
 | `GATE_CLOSED`, `GATE_OPEN` | `0.11`, `0.38` | Measured gate endpoints |
 | `HOOD_POSITION` | `1.0` | Hood startup target (maximum up); tuning range is 0 down to 1 up |
 | `LAUNCHER_TICKS_PER_REVOLUTION` | `28` | Launcher encoder ticks per bare motor-shaft revolution |
@@ -540,8 +546,8 @@ claim about the final robot.
 
 `RobotTuning` can adjust slide limits/gain, turret encoder ratio, asymmetric turret limits, position
 gain, minimum and maximum power, profile velocity, acceleration and braking, flip angle, tolerance,
-test step, Flower target, Limelight power gain/cap/deadband, ramp move power/duration and gate
-endpoints, launcher ratio/target RPM, and feed timings.
+test step, Flower target, Limelight power gain/cap/deadband, ramp level pair and gate endpoints,
+launcher ratio/target RPM, and feed timings.
 It provides a hood jog over 0..1 and a gate test that does not require launcher RPM. The tuner
 displays assignments to copy back into the config file. Its encoder displays are useful for
 measuring travel: record home and endpoint ticks, then calculate limits from the measured change
@@ -562,9 +568,7 @@ testing from the D-pad controls for selecting and changing settings.
 | Return turret target to zero | Hold right trigger and tap D-pad up |
 | Jog slide | Press and hold the left stick down while moving the left stick |
 | Directly power turret | Press and hold the right stick down while moving right stick X |
-| Jog both ramps | Hold `LB` or `RB`; move right stick down toward level or up toward stow (max power 0.20) |
-| Test calibrated timed movement | Tap `Back/Share`; requires `RAMP_MOVE_SECONDS` greater than zero |
-| Mark ramp stowed | Place ramp at its physical stow mark, then tap `Options/Start` |
+| Jog ramp target | Hold `LB` or `RB`; move right stick down toward level or up toward stow |
 | Jog hood | Hold left trigger and move right stick Y; 0 is down and 1 is up |
 | Spin launcher | Hold `A`; releasing it stops drive power and the wheel coasts |
 | Test gate open | Hold `B` without right trigger; tuning opens it at any RPM, release to close |
@@ -579,16 +583,13 @@ until the Robot Controller app restarts; copy the displayed `RobotConfig` assign
 to store a calibration. With right trigger held, Circle is the turret flip command and does not
 open the gate.
 
-For ramp calibration, clear the mechanism and remove game pieces. The CRServos have no angle
-feedback and init cannot home them. Start at the physical stow mark and tap Options/Start to mark
-that reference; jog both at no more than 0.20 power with LB/RB plus right-stick Y (down toward
-level, up toward stow). Verify both ramp sides move together and in the intended direction. Measure the elapsed jog time from the stow mark until the
-48T gear turns 75 degrees. Select `RAMP_MOVE_SECONDS` and adjust with D-pad left/right (0.01 s per
-tap; Square fine mode gives 0.001 s). Adjust `RAMP_MOVE_POWER` with D-pad left/right as well (0.01
-per tap; Square gives 0.001). Back/Share tests one timed movement; physically return to stow before
-repeating. Store the displayed assignments in `RobotConfig.java`. Timed motion cannot protect a
-mechanical stop or compensate for load and battery changes; add a limit switch or position sensor if
-the angle must be repeatable under those conditions.
+For ramp calibration, clear the mechanism and remove game pieces. Init moves both positional servos
+to their zero stow commands. Mechanically index the horns so the ramp sides align there. In Tuning,
+hold LB/RB and move right-stick Y down toward level or up toward stow; adjust `RAMP_LEVEL_PAIR`
+with D-pad left/right (0.01 per tap; Square fine mode gives 0.001). The left and right commands
+remain complementary to keep the pair synchronized. For the 25T:48T gears, begin around 0.52 left
+and 0.48 right, then verify the output moves 75 degrees without binding. Copy the displayed pair
+into `RobotConfig.java`.
 
 For `TURRET_PROFILE_BRAKE_ACCEL_DEG_PER_SEC_SQ`, a normal D-pad tap changes it by `10`, `X` changes
 it by `1`, and `Y` by `100`. Lower values make the profile begin braking earlier while preserving
@@ -614,9 +615,9 @@ the separate speed-up acceleration and maximum velocity.
 5. **Check drive polarity.** The raised-wheel `Motor Test` now passes for all four wheels. Still
    check each stick direction and field centric mode at low power before normal floor driving.
 6. **Check servo starting positions.** The hood range is confirmed as `0.0` down and `1.0` maximum
-   up; it should start at `1.0`. The ramps stop at init but cannot home. Place them at the physical
-   stow reference and mark it before enabling timed moves. Calibrate the 75-degree output travel
-   duration in Tuning; move slowly and stop before any linkage binds.
+   up; it should start at `1.0`. The ramps move to their zero stow targets at init. Index their
+   horns so both sides align at zero, then verify the paired level target moves the 48T gears by
+   75 degrees without binding.
 7. **Measure slide travel.** Hold the left stick button and use the left stick at low manual power.
    Check that extension increases the encoder count. The measured endpoint and Flower target are
    both set to 1850 ticks; verify the mechanism reaches that point with clearance and returns home

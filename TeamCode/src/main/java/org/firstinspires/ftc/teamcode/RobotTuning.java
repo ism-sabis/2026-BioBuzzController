@@ -23,10 +23,9 @@ public class RobotTuning extends OpMode {
     private Shooter shooter;
     private Ramp ramp;
     private int selected;
-    private boolean previousRampToggle;
-    private boolean rampJogActive;
-    private long rampJogStartedNanos;
-    private double lastRampJogSeconds;
+    private double rampLeftPosition;
+    private double rampRightPosition;
+    private double rampTravel;
     private double hoodPosition;
     private boolean previousUp;
     private boolean previousDown;
@@ -36,14 +35,12 @@ public class RobotTuning extends OpMode {
     private boolean previousTurretRight;
     private boolean previousTurretHome;
     private boolean previousTurretFlip;
-    private boolean previousRampStowMark;
-    private double rampJogDirection;
     private boolean nextTestFlipPositive = true;
 
     private final String[] names = {
             "SLIDE_MAX_TICKS", "SLIDE_FLOWER_TICKS", "SLIDE_KP",
             "TURRET_TICKS_PER_REVOLUTION", "TURRET_MIN_DEGREES", "TURRET_FLOWER_DEGREES",
-            "TURRET_KP", "RAMP_MOVE_POWER", "RAMP_MOVE_SECONDS", "GATE_CLOSED", "GATE_OPEN",
+            "TURRET_KP", "RAMP_STOW_PAIR (fixed)", "RAMP_LEVEL_PAIR", "GATE_CLOSED", "GATE_OPEN",
             "LAUNCHER_TICKS_PER_REVOLUTION",
             "LAUNCHER_TARGET_RPM", "FEED_OPEN_SECONDS", "FEED_GAP_SECONDS",
             "TURRET_MAX_POWER", "TURRET_MANUAL_MAX_POWER",
@@ -66,6 +63,8 @@ public class RobotTuning extends OpMode {
         shooter = new Shooter(robot);
         ramp = new Ramp(robot);
         if (robot.limelight != null) robot.limelight.start();
+        rampTravel = 0.0;
+        updateRampPositions();
         hoodPosition = clamp01(robot.hood.getPosition());
         telemetry.addLine("One-controller tuning ready. D-pad selects/adjusts; X fine, Y coarse.");
         telemetry.update();
@@ -88,9 +87,7 @@ public class RobotTuning extends OpMode {
         previousLeft = gamepad1.dpad_left;
         previousRight = gamepad1.dpad_right;
 
-        boolean rampJogCommanded = false;
         if (gamepad1.left_trigger > 0.5) {
-            rampJogCommanded = updateRampJog(false);
             double hoodStick = MecanumMath.deadband(-gamepad1.right_stick_y,
                     RobotConfig.STICK_DEADBAND);
             if (hoodStick != 0.0) {
@@ -98,19 +95,12 @@ public class RobotTuning extends OpMode {
                 RobotConfig.HOOD_POSITION = hoodPosition;
                 robot.hood.setPosition(hoodPosition);
             }
-        } else {
-            rampJogCommanded = updateRampJog(true);
+        } else if (gamepad1.left_bumper || gamepad1.right_bumper) {
+            double rampStick = MecanumMath.deadband(gamepad1.right_stick_y,
+                    RobotConfig.STICK_DEADBAND);
+            rampTravel = clamp01(rampTravel + rampStick * 0.002);
         }
-
-        boolean rampTogglePressed = gamepad1.back;
-        if (rampTogglePressed && !previousRampToggle && !rampJogCommanded) ramp.toggle();
-        previousRampToggle = rampTogglePressed;
-        boolean rampStowMarkPressed = gamepad1.start;
-        if (rampStowMarkPressed && !previousRampStowMark && !rampJogCommanded) {
-            ramp.markStowed();
-        }
-        previousRampStowMark = rampStowMarkPressed;
-        if (!rampJogCommanded) ramp.update();
+        updateRampPositions();
 
         // Slide and R3-held turret controls apply direct motor power.
         if (gamepad1.left_stick_button) {
@@ -165,9 +155,8 @@ public class RobotTuning extends OpMode {
         telemetry.addLine("D-pad up/down selects; left/right adjusts. X fine, Y coarse; default step=1.");
         telemetry.addLine("Hold RT + D-pad L/R for small turret steps; RT + D-pad up returns to zero.");
         telemetry.addLine("Hold RT + Circle to flip between wide targets inside both turret limits.");
-        telemetry.addLine("Hold LB/RB + right stick Y to jog both ramps; down=level, up=stow (low power).");
-        telemetry.addLine("Press Share/Back for one timed ramp move after setting RAMP_MOVE_SECONDS.");
-        telemetry.addLine("Place ramp at stow, then tap Options/Start to mark its reference.");
+        telemetry.addLine("Hold LB/RB + right stick Y: down toward level, up toward stow.");
+        telemetry.addLine("Select RAMP_LEVEL_PAIR and use D-pad left/right to tune the endpoint.");
         telemetry.addLine("The 25T:48T gears need 144 deg input rotation for 75 deg at the output.");
         telemetry.addLine("Hold LT + right stick Y to jog hood; range is 0 down to 1 up.");
         telemetry.addLine("Press and hold a stick down while moving it to jog slide/turret.");
@@ -197,15 +186,9 @@ public class RobotTuning extends OpMode {
         telemetry.addData("Hood position", "%.4f (RobotConfig.HOOD_POSITION = %.4f)",
                 hoodPosition, RobotConfig.HOOD_POSITION);
         telemetry.addData("Launcher RPM", "%.0f (ready=%s)", shooter.rpm(), shooter.ready());
-        double rampInputDegrees = RobotConfig.RAMP_TARGET_OUTPUT_DEGREES
-                * RobotConfig.RAMP_DRIVEN_GEAR_TEETH / RobotConfig.RAMP_DRIVE_GEAR_TEETH;
-        telemetry.addData("Ramp", "%s", ramp.status());
-        telemetry.addData("Ramp jog / timed move", "%.2f / %.2f power; %.3f s",
-                RobotConfig.RAMP_JOG_MAX_POWER, RobotConfig.RAMP_MOVE_POWER,
-                RobotConfig.RAMP_MOVE_SECONDS);
-        telemetry.addData("Ramp gear target", "48T output %.1f deg; 25T input %.1f deg",
-                RobotConfig.RAMP_TARGET_OUTPUT_DEGREES, rampInputDegrees);
-        telemetry.addData("Last ramp jog", "%.3f s held", lastRampJogSeconds);
+        telemetry.addData("Ramp servo positions", "L %.3f / R %.3f",
+                rampLeftPosition, rampRightPosition);
+        telemetry.addData("Ramp travel", "%.1f%% (0%% stow, 100%% level)", rampTravel * 100.0);
         telemetry.addData("Limelight power settings", "%.3f/deg, cap %.2f, deadband %.1f deg",
                 RobotConfig.LIMELIGHT_DIRECT_POWER_PER_DEGREE,
                 RobotConfig.LIMELIGHT_DIRECT_MAX_POWER,
@@ -222,7 +205,6 @@ public class RobotTuning extends OpMode {
     @Override
     public void stop() {
         robot.stopAllMotors();
-        ramp.stop();
         robot.launcherGate.setPosition(Ramp.clamp01(RobotConfig.GATE_CLOSED));
         if (robot.limelight != null) robot.limelight.stop();
     }
@@ -239,10 +221,8 @@ public class RobotTuning extends OpMode {
                             RobotConfig.TURRET_MIN_DEGREES + delta)); break;
             case 5: RobotConfig.TURRET_FLOWER_DEGREES += delta; break;
             case 6: RobotConfig.TURRET_KP = Math.max(0.0, RobotConfig.TURRET_KP + delta * 0.0001); break;
-            case 7: RobotConfig.RAMP_MOVE_POWER = clamp01(
-                    RobotConfig.RAMP_MOVE_POWER + delta * 0.01); break;
-            case 8: RobotConfig.RAMP_MOVE_SECONDS = Math.max(0.0,
-                    RobotConfig.RAMP_MOVE_SECONDS + delta * 0.01); break;
+            case 7: break; // The synchronized 0/0 stow reference is fixed.
+            case 8: setRampLevelPairFromLeft(RobotConfig.RAMP_LEFT_LEVEL + delta * 0.01); break;
             case 9: RobotConfig.GATE_CLOSED = clamp01(RobotConfig.GATE_CLOSED + delta * 0.01); break;
             case 10: RobotConfig.GATE_OPEN = clamp01(RobotConfig.GATE_OPEN + delta * 0.01); break;
             case 11: RobotConfig.LAUNCHER_TICKS_PER_REVOLUTION = Math.max(1.0, RobotConfig.LAUNCHER_TICKS_PER_REVOLUTION + delta); break;
@@ -289,8 +269,8 @@ public class RobotTuning extends OpMode {
             case 4: return RobotConfig.TURRET_MIN_DEGREES;
             case 5: return RobotConfig.TURRET_FLOWER_DEGREES;
             case 6: return RobotConfig.TURRET_KP;
-            case 7: return RobotConfig.RAMP_MOVE_POWER;
-            case 8: return RobotConfig.RAMP_MOVE_SECONDS;
+            case 7: return RobotConfig.RAMP_LEFT_STOW;
+            case 8: return RobotConfig.RAMP_LEFT_LEVEL;
             case 9: return RobotConfig.GATE_CLOSED;
             case 10: return RobotConfig.GATE_OPEN;
             case 11: return RobotConfig.LAUNCHER_TICKS_PER_REVOLUTION;
@@ -316,30 +296,35 @@ public class RobotTuning extends OpMode {
 
     private String copyValue() {
         if (selected == 0 || selected == 1) return Integer.toString((int) value(selected));
+        if (selected == 7) {
+            return String.format(Locale.US,
+                    "RobotConfig.RAMP_LEFT_STOW = %.4f; RobotConfig.RAMP_RIGHT_STOW = %.4f;",
+                    RobotConfig.RAMP_LEFT_STOW, RobotConfig.RAMP_RIGHT_STOW);
+        }
+        if (selected == 8) {
+            return String.format(Locale.US,
+                    "RobotConfig.RAMP_LEFT_LEVEL = %.4f; RobotConfig.RAMP_RIGHT_LEVEL = %.4f;",
+                    RobotConfig.RAMP_LEFT_LEVEL, RobotConfig.RAMP_RIGHT_LEVEL);
+        }
         return String.format(Locale.US, "%.4f", value(selected));
     }
 
-    private boolean updateRampJog(boolean allowed) {
-        double stick = allowed && (gamepad1.left_bumper || gamepad1.right_bumper)
-                ? MecanumMath.deadband(gamepad1.right_stick_y, RobotConfig.STICK_DEADBAND)
-                : 0.0;
-        double power = stick * RobotConfig.RAMP_JOG_MAX_POWER;
-        long now = System.nanoTime();
-        if (Math.abs(power) > 1.0e-6) {
-            double direction = Math.signum(power);
-            if (!rampJogActive || direction != rampJogDirection) {
-                rampJogActive = true;
-                rampJogStartedNanos = now;
-                rampJogDirection = direction;
-            }
-            lastRampJogSeconds = (now - rampJogStartedNanos) / 1.0e9;
-            ramp.jog(power);
-            return true;
-        } else if (rampJogActive) {
-            rampJogActive = false;
-            lastRampJogSeconds = (now - rampJogStartedNanos) / 1.0e9;
-        }
-        return false;
+    private void setRampLevelPairFromLeft(double leftPosition) {
+        RobotConfig.RAMP_LEFT_LEVEL = clamp01(leftPosition);
+        RobotConfig.RAMP_RIGHT_LEVEL = 1.0 - RobotConfig.RAMP_LEFT_LEVEL;
+    }
+
+    private void updateRampPositions() {
+        rampLeftPosition = interpolate(RobotConfig.RAMP_LEFT_STOW,
+                RobotConfig.RAMP_LEFT_LEVEL, rampTravel);
+        rampRightPosition = interpolate(RobotConfig.RAMP_RIGHT_STOW,
+                RobotConfig.RAMP_RIGHT_LEVEL, rampTravel);
+        robot.rampLeft.setPosition(clamp01(rampLeftPosition));
+        robot.rampRight.setPosition(clamp01(rampRightPosition));
+    }
+
+    private static double interpolate(double start, double end, double fraction) {
+        return start + (end - start) * fraction;
     }
 
     /** Tick values only move in whole steps, so a fine step still changes them by one. */
