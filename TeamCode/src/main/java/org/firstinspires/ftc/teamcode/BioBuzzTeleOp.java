@@ -23,6 +23,7 @@ public class BioBuzzTeleOp extends LinearOpMode {
     private boolean previousDriveY;
     private boolean previousDriveBack;
     private boolean previousInitX;
+    private boolean previousRampStowMark;
     private boolean previousFlowerButton;
     private boolean previousRampButton;
     private boolean previousA;
@@ -62,12 +63,15 @@ public class BioBuzzTeleOp extends LinearOpMode {
                 turret.setTarget(0.0);
             }
             previousInitX = gamepad1.x;
+            if (gamepad1.dpad_down && !previousRampStowMark) ramp.markStowed();
+            previousRampStowMark = gamepad1.dpad_down;
 
             telemetry.addLine("Gamepad 1 D-pad left = Red, right = Blue");
             telemetry.addData("Alliance", alliance);
             telemetry.addData("Starting HIVE", "Scoring, tags %d-%d", minTagId(), maxTagId());
             telemetry.addData("Pose-based aiming", fieldAimReadiness());
             telemetry.addLine("At start, face toward midfield; local pose starts at (0, 0).");
+            telemetry.addLine("Place ramp at stow, then tap Gamepad 1 D-pad down to mark its reference.");
             telemetry.addData("Slide / turret zero", robot.zeroedThisInit()
                     ? "set during this init" : "kept from an earlier OpMode");
             telemetry.addData("Slide / turret now", "%d ticks / %.1f deg", slide.position(),
@@ -75,6 +79,7 @@ public class BioBuzzTeleOp extends LinearOpMode {
             telemetry.addLine("If they are at home but do not read 0, press Gamepad 1 X.");
             telemetry.addData("Odometry pods", robot.hasOdometry()
                     ? "configured" : "not configured (ports not set)");
+            telemetry.addData("Ramp", ramp.status());
             telemetry.update();
             idle();
         }
@@ -221,6 +226,8 @@ public class BioBuzzTeleOp extends LinearOpMode {
 
     /** Manual overrides (hold Gamepad 2 left stick button), including direct turret motor power. */
     private void updateMechanisms() {
+        if (gamepad1.dpad_down && !previousRampStowMark) ramp.markStowed();
+        previousRampStowMark = gamepad1.dpad_down;
         boolean manualEnabled = gamepad2.left_stick_button;
         double slideStick = manualEnabled
                 ? MecanumMath.deadband(-gamepad2.left_stick_y, RobotConfig.STICK_DEADBAND) : 0.0;
@@ -232,7 +239,11 @@ public class BioBuzzTeleOp extends LinearOpMode {
         if (slideStick != 0.0 || turretStick != 0.0 || gateInput || rampInput) {
             shooter.cancelFeed();
         }
-        if (rampInput) ramp.set(gamepad2.dpad_up);
+        if (rampInput) {
+            ramp.jog((gamepad2.dpad_up ? 1.0 : -1.0) * RobotConfig.RAMP_JOG_MAX_POWER);
+        } else {
+            ramp.update();
+        }
         if (gateInput) {
             if (gamepad2.dpad_left) {
                 shooter.setManualGate(false);
@@ -240,8 +251,6 @@ public class BioBuzzTeleOp extends LinearOpMode {
                 shooter.setManualGate(true);
             }
         }
-        ramp.apply();
-
         if (slideStick != 0.0) {
             slide.manual(slideStick);
         } else {
@@ -308,7 +317,7 @@ public class BioBuzzTeleOp extends LinearOpMode {
                 fieldPose.xForward(), fieldPose.yRight(), fieldPose.positionUnits(),
                 Math.toDegrees(fieldPose.headingRadians()));
         telemetry.addData("Limelight diagnostic", "%s", turret.limelightStatus());
-        telemetry.addData("Ramp / gate", "%s / %s", ramp.isDeployed() ? "level" : "stowed",
+        telemetry.addData("Ramp / gate", "%s / %s", ramp.status(),
                 shooter.gateOpen() ? "open" : "closed");
         telemetry.addData("Launcher", "%.0f / %.0f RPM, ready=%s, spinning=%s", shooter.rpm(),
                 RobotConfig.LAUNCHER_TARGET_RPM, shooter.ready(), shooter.isSpinning());

@@ -5,9 +5,11 @@ import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.DigitalChannel;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.IMU;
+import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.Servo;
 
 import java.util.ArrayList;
@@ -34,8 +36,8 @@ public final class RobotHardware {
     public final DcMotorEx turret;
     public final DcMotorEx backboardSlide;
     public final DcMotorEx launcher;
-    public final Servo rampLeft;
-    public final Servo rampRight;
+    public final CRServo rampLeft;
+    public final CRServo rampRight;
     public final Servo launcherGate;
     public final Servo hood;
     public final DigitalChannel odometryLeft;
@@ -59,8 +61,8 @@ public final class RobotHardware {
         turret = find(hardwareMap, DcMotorEx.class, "turret");
         backboardSlide = find(hardwareMap, DcMotorEx.class, "backboardSlide");
         launcher = find(hardwareMap, DcMotorEx.class, "launcher");
-        rampLeft = find(hardwareMap, Servo.class, "rampLeft");
-        rampRight = find(hardwareMap, Servo.class, "rampRight");
+        rampLeft = find(hardwareMap, CRServo.class, "rampLeft");
+        rampRight = find(hardwareMap, CRServo.class, "rampRight");
         launcherGate = find(hardwareMap, Servo.class, "launcherGate");
         hood = find(hardwareMap, Servo.class, "hood");
         odometryLeft = find(hardwareMap, DigitalChannel.class, "odometryLeft");
@@ -94,7 +96,8 @@ public final class RobotHardware {
     }
 
     /**
-     * Sets directions, run modes and startup servo positions. The slide and turret encoders are
+     * Sets directions, run modes, and positional-servo targets. The continuous ramps are stopped.
+     * The slide and turret encoders are
      * zeroed the first time this runs after the app starts, so they must be at home then. Later
      * OpModes keep that zero; use {@link #rezeroMechanisms()} to set it again.
      */
@@ -137,10 +140,11 @@ public final class RobotHardware {
         }
 
         stopAllMotors();
-        // The left ramp servo is mounted mirrored relative to the right servo.
-        rampLeft.setDirection(Servo.Direction.REVERSE);
-        rampLeft.setPosition(RobotConfig.RAMP_LEFT_STOW);
-        rampRight.setPosition(RobotConfig.RAMP_RIGHT_STOW);
+        // These are continuous-rotation servos; stop them at init because there is no position
+        // command or feedback. Reverse the mirrored left mounting as before.
+        rampLeft.setDirection(DcMotorSimple.Direction.REVERSE);
+        rampLeft.setPower(0.0);
+        rampRight.setPower(0.0);
         // Start open during INIT; Shooter keeps it open through the active start until a gate
         // command or feed request takes control.
         launcherGate.setPosition(Ramp.clamp01(RobotConfig.GATE_OPEN));
@@ -195,6 +199,8 @@ public final class RobotHardware {
         turret.setPower(0.0);
         backboardSlide.setPower(0.0);
         launcher.setPower(0.0);
+        rampLeft.setPower(0.0);
+        rampRight.setPower(0.0);
     }
 
     private static void resetEncoder(DcMotorEx motor) {

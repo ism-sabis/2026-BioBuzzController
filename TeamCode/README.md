@@ -14,7 +14,8 @@ making rule-dependent robot changes.
 Create these exact names in the Robot Configuration: `frontLeft`, `frontRight`, `backLeft`,
 `backRight`, `intake`, `turret`, `backboardSlide`, `launcher`, `rampLeft`, `rampRight`,
 `launcherGate`, `hood`, `odometryLeft`, `odometryRight`, and `imu`. The eight motors are mapped as
-`DcMotorEx`; the two ramp servos, gate, and hood are `Servo` devices. The odometry names are mapped
+`DcMotorEx`; `rampLeft` and `rampRight` are `CRServo` devices, and the gate and hood are positional
+`Servo` devices. The odometry names are mapped
 as digital inputs, but pod encoder counts are not decoded yet. The hood is mapped and can be jogged
 in Tuning, but no startup position is stored until calibrated. If any required name is missing,
 init stops with one error listing all of them. The Limelight is optional during bring-up; when
@@ -38,13 +39,14 @@ created it. `OBJ` means OnBot Java; it does not change what the OpMode does.
 
 Gamepad 1 sticks drive. Hold `RB` for slow mode. `Y` switches between field and robot centric
 drive, and `Back` resets the field centric heading to the way the robot is facing. During init,
-D-pad left selects Red and right selects Blue, and `X` re-zeroes the slide and turret. Hold `Start`
-to override the Flower lockout.
+D-pad left selects Red and right selects Blue, D-pad down marks the ramp at its physical stow
+reference, and `X` re-zeroes the slide and turret. Hold `Start` to override the Flower lockout.
 
 Gamepad 2 `A`, `B`, `X`, and `Y` request one, two, three, and four balls. `LB` toggles Flower mode;
-`RB` toggles the ramp between stowed and level. Hold the left stick button to enable manual control:
-the left stick moves the slide, right stick X directly controls turret motor power, D-pad up/down
-deploys/stows the ramp, and D-pad right/left opens/closes the gate. Manual turret power is capped at
+`RB` runs the calibrated timed ramp movement; timing must be set in `RobotConfig` first. Hold the
+left stick button to enable manual control: the left stick moves the slide, right stick X directly
+controls turret motor power, D-pad up/down jogs the ramp at low power, and D-pad right/left
+opens/closes the gate. Manual turret power is capped at
 `TURRET_MANUAL_MAX_POWER`; releasing manual control rebases automatic hold to the current angle.
 Flower presets use the profiled angle controller; Limelight tracking uses capped direct power from
 the camera's horizontal error. The gate opens only
@@ -110,9 +112,9 @@ flips between targets 60 degrees inside the exact software limits: -150 and +120
 remain -210 and +180 degrees.
 
 Hold the left stick button while moving the left stick to jog the slide. Hold the right stick button
-while moving right stick X to directly power the turret motor. Hold LB or RB and slowly move right
-stick Y to move the shared ramp travel toward level or stow; hold left trigger with right stick Y to jog
-the hood. Hold Cross (FTC A) to spin
+while moving right stick X to directly power the turret motor. Hold LB or RB and move right stick Y
+to jog both ramps at up to 0.20 power; hold left trigger with right stick Y to jog the hood. Use
+Back/Share to try one timed ramp movement after `RAMP_MOVE_SECONDS` has been calibrated. Hold Cross (FTC A) to spin
 the launcher; hold Circle (FTC B) without R2 to test the gate at any RPM.
 
 Keep maximum velocity at 360 degrees/second, speed-up acceleration at 720 degrees/second-squared,
@@ -128,9 +130,11 @@ Robot Controller app restarts. See
 
 The initial encoder counts, turret ratio, Flower positions, launch RPM, and timing values are bring
 up estimates. Calibrate slide full extension, turret output-shaft counts per revolution, motor
-encoder ticks per launcher revolution, servo travel, and launch/feed timing with the mechanism
-clear. The ramp level targets `0.483/0.517` are provisional and must be tuned with the linked
-mechanism clear of any binding.
+encoder ticks per launcher revolution, and launch/feed timing with the mechanism clear. The
+continuous ramp servos have no position feedback: jog from a known stow mark, measure the time for
+the 48T gear to rotate 75 degrees, then store that duration and movement power in `RobotConfig`.
+In `BioBuzz Tuning`, tap Options/Start while the mechanism is physically at stow to mark the
+reference before timed tests.
 
 `Pedro Localization Check` is a low-power manual mode for collecting drive-encoder deltas from the
 foam tile. It starts at the local pose `(0, 0, 0)`, with raw tick-equivalent position units and
