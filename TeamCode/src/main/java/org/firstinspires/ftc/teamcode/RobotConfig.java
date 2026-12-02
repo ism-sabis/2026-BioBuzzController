@@ -112,7 +112,7 @@ public final class RobotConfig {
 
     // ---- Positional flower-ramp servos ----
     /** Drive gear attached to each ramp servo. */
-    public static final int RAMP_DRIVE_GEAR_TEETH = 25;
+    public static final int RAMP_DRIVE_GEAR_TEETH = 12;
     /** Ramp gear driven by the servo's drive gear. */
     public static final int RAMP_DRIVEN_GEAR_TEETH = 48;
     /** Desired movement of the 48-tooth ramp gear from stow to deployed. */
@@ -121,10 +121,10 @@ public final class RobotConfig {
     public static final double RAMP_SERVO_RANGE_DEGREES = 300.0;
     public static double RAMP_LEFT_STOW = 0.0;
     public static double RAMP_RIGHT_STOW = 0.0;
-    /** Left servo is software-reversed, so its command is complementary to the right side. */
+    /** Left direction is software-reversed in RobotHardware; use the same logical target on both. */
     public static double RAMP_RIGHT_LEVEL = RAMP_TARGET_OUTPUT_DEGREES
             * RAMP_DRIVEN_GEAR_TEETH / RAMP_DRIVE_GEAR_TEETH / RAMP_SERVO_RANGE_DEGREES;
-    public static double RAMP_LEFT_LEVEL = 1.0 - RAMP_RIGHT_LEVEL;
+    public static double RAMP_LEFT_LEVEL = RAMP_RIGHT_LEVEL;
     public static double GATE_CLOSED = 0.11;
     public static double GATE_OPEN = 0.38;
     /** Servo target for the hood: 0 is fully down and 1 is fully up. */

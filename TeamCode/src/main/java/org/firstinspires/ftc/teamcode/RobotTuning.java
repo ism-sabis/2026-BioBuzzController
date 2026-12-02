@@ -157,7 +157,7 @@ public class RobotTuning extends OpMode {
         telemetry.addLine("Hold RT + Circle to flip between wide targets inside both turret limits.");
         telemetry.addLine("Hold LB/RB + right stick Y: down toward level, up toward stow.");
         telemetry.addLine("Select RAMP_LEVEL_PAIR and use D-pad left/right to tune the endpoint.");
-        telemetry.addLine("The 25T:48T gears need 144 deg input rotation for 75 deg at the output.");
+        telemetry.addLine("The 12T:48T gears need 300 deg input rotation for 75 deg at the output.");
         telemetry.addLine("Hold LT + right stick Y to jog hood; range is 0 down to 1 up.");
         telemetry.addLine("Press and hold a stick down while moving it to jog slide/turret.");
         telemetry.addLine("Hold bottom Cross/X (FTC A) to spin launcher.");
@@ -222,7 +222,7 @@ public class RobotTuning extends OpMode {
             case 5: RobotConfig.TURRET_FLOWER_DEGREES += delta; break;
             case 6: RobotConfig.TURRET_KP = Math.max(0.0, RobotConfig.TURRET_KP + delta * 0.0001); break;
             case 7: break; // The synchronized 0/0 stow reference is fixed.
-            case 8: setRampLevelPairFromLeft(RobotConfig.RAMP_LEFT_LEVEL + delta * 0.01); break;
+            case 8: setRampLevelPair(RobotConfig.RAMP_LEFT_LEVEL + delta * 0.01); break;
             case 9: RobotConfig.GATE_CLOSED = clamp01(RobotConfig.GATE_CLOSED + delta * 0.01); break;
             case 10: RobotConfig.GATE_OPEN = clamp01(RobotConfig.GATE_OPEN + delta * 0.01); break;
             case 11: RobotConfig.LAUNCHER_TICKS_PER_REVOLUTION = Math.max(1.0, RobotConfig.LAUNCHER_TICKS_PER_REVOLUTION + delta); break;
@@ -309,9 +309,10 @@ public class RobotTuning extends OpMode {
         return String.format(Locale.US, "%.4f", value(selected));
     }
 
-    private void setRampLevelPairFromLeft(double leftPosition) {
-        RobotConfig.RAMP_LEFT_LEVEL = clamp01(leftPosition);
-        RobotConfig.RAMP_RIGHT_LEVEL = 1.0 - RobotConfig.RAMP_LEFT_LEVEL;
+    private void setRampLevelPair(double logicalPosition) {
+        double pairedPosition = clamp01(logicalPosition);
+        RobotConfig.RAMP_LEFT_LEVEL = pairedPosition;
+        RobotConfig.RAMP_RIGHT_LEVEL = pairedPosition;
     }
 
     private void updateRampPositions() {

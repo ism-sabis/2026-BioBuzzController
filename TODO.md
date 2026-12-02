@@ -1,7 +1,7 @@
 # Remaining robot bring-up
 
 - [ ] Calibrate `TURRET_FLOWER_DEGREES`; the current `45` degree preset is only a starting value.
-- [ ] Reconfigure both ramp devices as positional servos, index the horns at their zero stow commands, and verify the 0.48/0.52 level targets produce 75 degrees at the 48T gear.
+- [ ] Confirm both ramp devices are positional, index the horns at zero stow, and verify the paired 1.0 endpoint produces 75 degrees at the 48T arm gear without binding.
 - [ ] Verify the slide reaches its `1850` tick Flower target with mechanical clearance and returns home.
 - [ ] Tune Limelight direct-power sign, gain, cap, and deadband; confirm the observed tag IDs and pipelines.
 - [ ] Confirm the launcher motor model and gear ratio, then validate its `6000 RPM` unloaded test target.

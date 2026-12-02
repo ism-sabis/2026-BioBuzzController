@@ -129,10 +129,11 @@ Robot Controller app restarts. See
 The initial encoder counts, turret ratio, Flower positions, launch RPM, and timing values are bring
 up estimates. Calibrate slide full extension, turret output-shaft counts per revolution, motor
 encoder ticks per launcher revolution, and launch/feed timing with the mechanism clear. The
-the ramp uses positional servos again. For 75 degrees at the 48T gear, the 25T servo gear needs to
-rotate 144 degrees. On the configured 300-degree range, that is about 0.48 command travel for the
-right servo and 0.52 for the software-reversed left servo. Init commands both to stow position 0.0;
-index the horns so both sides physically align there, then verify the level endpoints in Tuning.
+the ramp uses positional servos again. For 75 degrees at the 48T gear, the 12T servo gear needs to
+rotate 300 degrees. On the configured 300-degree range, that uses the full 0.0-to-1.0 command
+travel for both servos. Init commands both to stow position 0.0; the left servo's software reversal
+makes its physical direction opposite while keeping the same logical target. Index the horns so both
+sides physically align at stow, then verify the level endpoints in Tuning without binding.
 
 `Pedro Localization Check` is a low-power manual mode for collecting drive-encoder deltas from the
 foam tile. It starts at the local pose `(0, 0, 0)`, with raw tick-equivalent position units and

@@ -233,19 +233,24 @@ Robot Configuration as `limelight`.
 | `limelight` | `Limelight3A` | Optional; pipeline selected when mapped | Fiducial target angle for turret |
 
 **2026-11-30 — Flower ramp converted to continuous rotation:** The user changed both ramp devices
-to continuous mode in Robot Configuration. The drive gear is 25T and the driven gear is 48T; the
-driven gear target is 75 degrees. This requires 144 degrees of input-shaft rotation in the opposite
-direction. Continuous servos have no position feedback, so init only stops them and cannot establish
-or hold a stow angle. The source uses low-power manual jogs and leaves the timed toggle disabled
-until its run time is measured from a known stow mark. No duration has been measured and no code has
-been installed on the robot.
+to continuous mode in Robot Configuration. At that time the gear sizes were recorded as 25T and
+48T, and the target as 75 degrees. Those gear and servo-range assumptions were later corrected on
+2026-12-02; use the updated values below. Continuous servos have no position feedback, so init only
+stops them and cannot establish or hold a stow angle.
 
 **2026-11-30 — Flower ramp returned to positional servos:** The requested ramp devices are
-positional again, with both stow targets set to `0.0`. For the 25T drive and 48T driven gears, a
-75-degree output move needs 144 degrees of servo-shaft rotation. On a 300-degree servo range that
-is `0.48` command travel on the right and `0.52` on the software-reversed left. The user must
-mechanically index the horns so both sides align at their zero stow commands. The source has been
-changed; the Robot Configuration type and installed APK still need updating together before testing.
+positional again, with both stow targets set to `0.0`. The initial 25T/300-degree calculation in
+this note was superseded on 2026-12-02 after the user confirmed a 12T servo gear, 48T arm gear, and
+300-degree positional-servo range. The corrected theoretical move and paired target are documented
+below.
+
+**2026-12-02 — Flower ramp gearing and range corrected:** The servo's 12T gear drives the arm's 48T
+gear. For a 75-degree arm movement, the servo must rotate 300 degrees (`75 * 48 / 12`). The user
+confirmed the positional servo's range is 300 degrees, so this consumes the full 0.0-to-1.0 command
+range. A negative command such as `-1` is outside the positional-servo range and cannot add travel.
+The left servo is software-reversed in `RobotHardware`, so both servos use the same logical target;
+the reversal makes their physical rotation opposite. Do not complement the left/right target values
+as well, or the left side's travel will be wrong.
 
 Drive motor directions are set from the raised-wheel Motor Test observation recorded above, and
 the user confirmed all four wheels spun forward with their assigned controls after the correction.
@@ -436,13 +441,15 @@ the angle where tracking stopped.
 
 ### Ramp and gate
 
-Both ramp devices are positional servos. Their 25T drive gears mesh with 48T ramp gears, so the
-output rotates opposite the servo shaft at a 25/48 ratio. A 75-degree output movement needs 144
-degrees of servo-shaft rotation. With a 300-degree configured range, that corresponds to 0.48 of the
-command range on the right servo and 0.52 on the software-reversed left. Init commands both to
-stow (`0.0`). This target alone cannot mechanically align the horns: index each horn so the ramp
-sides line up at the zero commands. The level target is theoretical until checked with the linkage
-clear; tune the pair together and stop before binding.
+Both ramp devices are positional servos. Each 12T servo gear drives a 48T arm gear, so the arm moves
+one quarter as far as the servo shaft and in the opposite direction. A 75-degree arm movement needs
+300 degrees of servo-shaft rotation. With a 300-degree configured range, the theoretical logical
+target is `1.0` from a zero stow command on both sides. The left servo is software-reversed, which
+supplies the opposite physical rotation; do not complement its position target. Init commands both
+to stow (`0.0`). Index each horn so the ramp sides align at those zero commands. This uses the full
+servo range; verify direction and clearance carefully, and stop before binding. If the arm cannot
+reach the target at `1.0`, recheck horn indexing, the measured servo range, and the mechanism geometry;
+do not command beyond `1.0`.
 
 The gate starts at `GATE_OPEN` (`0.38`) during INIT and remains open through the active start until
 a gate command or feed request takes control. It uses `GATE_CLOSED` (`0.11`) when closed and after
@@ -526,11 +533,11 @@ claim about the final robot.
 | `LIMELIGHT_CAMERA_YAW_OFFSET_DEGREES` | `180` | User-reported camera heading at turret encoder zero |
 | `FIELD_AIM_MAX_DROPOUT_SECONDS` | `0` | Optional prediction timeout; zero means keep predicting until reacquisition or HIVE switch |
 | `RED_LIMELIGHT_PIPELINE`, `BLUE_LIMELIGHT_PIPELINE` | `0`, `0` | Limelight pipeline indexes |
-| `RAMP_DRIVE_GEAR_TEETH`, `RAMP_DRIVEN_GEAR_TEETH` | `25`, `48` | Gear tooth counts; output rotates opposite the input |
+| `RAMP_DRIVE_GEAR_TEETH`, `RAMP_DRIVEN_GEAR_TEETH` | `12`, `48` | Gear tooth counts; output rotates opposite the input |
 | `RAMP_TARGET_OUTPUT_DEGREES` | `75` | Requested movement of the 48T ramp gear |
 | `RAMP_SERVO_RANGE_DEGREES` | `300` | Configured positional-servo travel used for the theoretical endpoint |
 | `RAMP_LEFT_STOW`, `RAMP_RIGHT_STOW` | `0.0`, `0.0` | Both init/stow commands |
-| `RAMP_LEFT_LEVEL`, `RAMP_RIGHT_LEVEL` | `0.52`, `0.48` | Starting paired targets for the 75-degree output move |
+| `RAMP_LEFT_LEVEL`, `RAMP_RIGHT_LEVEL` | `1.0`, `1.0` | Starting paired targets for the 75-degree output move |
 | `GATE_CLOSED`, `GATE_OPEN` | `0.11`, `0.38` | Measured gate endpoints |
 | `HOOD_POSITION` | `1.0` | Hood startup target (maximum up); tuning range is 0 down to 1 up |
 | `LAUNCHER_TICKS_PER_REVOLUTION` | `28` | Launcher encoder ticks per bare motor-shaft revolution |
@@ -587,9 +594,11 @@ For ramp calibration, clear the mechanism and remove game pieces. Init moves bot
 to their zero stow commands. Mechanically index the horns so the ramp sides align there. In Tuning,
 hold LB/RB and move right-stick Y down toward level or up toward stow; adjust `RAMP_LEVEL_PAIR`
 with D-pad left/right (0.01 per tap; Square fine mode gives 0.001). The left and right commands
-remain complementary to keep the pair synchronized. For the 25T:48T gears, begin around 0.52 left
-and 0.48 right, then verify the output moves 75 degrees without binding. Copy the displayed pair
-into `RobotConfig.java`.
+remain equal in software; the left servo's configured `REVERSE` direction handles the mirrored
+physical rotation. For the 12T:48T gears and 300-degree servo range, begin at 1.0 on each side,
+then verify the arm moves 75 degrees without binding. This is the servo's full-range endpoint, so
+inspect the linkage closely and stop if it contacts a hard stop early. Copy the displayed pair into
+`RobotConfig.java`.
 
 For `TURRET_PROFILE_BRAKE_ACCEL_DEG_PER_SEC_SQ`, a normal D-pad tap changes it by `10`, `X` changes
 it by `1`, and `Y` by `100`. Lower values make the profile begin braking earlier while preserving
