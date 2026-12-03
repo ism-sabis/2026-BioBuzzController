@@ -1,6 +1,8 @@
 package org.firstinspires.ftc.teamcode;
 
 import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.IMU;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 
@@ -10,7 +12,12 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
  * and +Y is to its right. Distances are inches only after Pedro's drive scales are calibrated.
  */
 public final class FieldPoseEstimator {
-    private final RobotHardware robot;
+    private final DcMotor frontLeft;
+    private final DcMotor frontRight;
+    private final DcMotor backLeft;
+    private final DcMotor backRight;
+    private final IMU imu;
+    private final double imuHeadingDirection;
 
     private int previousFrontLeft;
     private int previousFrontRight;
@@ -23,16 +30,31 @@ public final class FieldPoseEstimator {
     private boolean initialized;
 
     public FieldPoseEstimator(RobotHardware robot) {
-        this.robot = robot;
+        this(robot.frontLeft, robot.frontRight, robot.backLeft, robot.backRight, robot.imu, 1.0);
+    }
+
+    /** Creates an estimator for callers that already mapped the drive motors and IMU. */
+    public FieldPoseEstimator(DcMotorEx frontLeft, DcMotorEx frontRight,
+                              DcMotorEx backLeft, DcMotorEx backRight, IMU imu,
+                              double imuHeadingDirection) {
+        if (imuHeadingDirection != 1.0 && imuHeadingDirection != -1.0) {
+            throw new IllegalArgumentException("IMU heading direction must be +1 or -1");
+        }
+        this.frontLeft = frontLeft;
+        this.frontRight = frontRight;
+        this.backLeft = backLeft;
+        this.backRight = backRight;
+        this.imu = imu;
+        this.imuHeadingDirection = imuHeadingDirection;
     }
 
     /** Resets the local origin and snapshots encoders after the TeleOp heading reset. */
     public void reset() {
-        previousFrontLeft = robot.frontLeft.getCurrentPosition();
-        previousFrontRight = robot.frontRight.getCurrentPosition();
-        previousBackLeft = robot.backLeft.getCurrentPosition();
-        previousBackRight = robot.backRight.getCurrentPosition();
-        startYawRadians = robot.imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS);
+        previousFrontLeft = frontLeft.getCurrentPosition();
+        previousFrontRight = frontRight.getCurrentPosition();
+        previousBackLeft = backLeft.getCurrentPosition();
+        previousBackRight = backRight.getCurrentPosition();
+        startYawRadians = imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS);
         previousHeadingRadians = 0.0;
         xForward = 0.0;
         yRight = 0.0;
@@ -46,23 +68,23 @@ public final class FieldPoseEstimator {
             return;
         }
 
-        int frontLeft = robot.frontLeft.getCurrentPosition();
-        int frontRight = robot.frontRight.getCurrentPosition();
-        int backLeft = robot.backLeft.getCurrentPosition();
-        int backRight = robot.backRight.getCurrentPosition();
+        int frontLeftPosition = frontLeft.getCurrentPosition();
+        int frontRightPosition = frontRight.getCurrentPosition();
+        int backLeftPosition = backLeft.getCurrentPosition();
+        int backRightPosition = backRight.getCurrentPosition();
 
-        double frontLeftDelta = pedroNormalizedDelta(frontLeft - previousFrontLeft,
-                robot.frontLeft, PedroPathingConfig.LEFT_FRONT_ENCODER_DIRECTION);
-        double frontRightDelta = pedroNormalizedDelta(frontRight - previousFrontRight,
-                robot.frontRight, PedroPathingConfig.RIGHT_FRONT_ENCODER_DIRECTION);
-        double backLeftDelta = pedroNormalizedDelta(backLeft - previousBackLeft,
-                robot.backLeft, PedroPathingConfig.LEFT_REAR_ENCODER_DIRECTION);
-        double backRightDelta = pedroNormalizedDelta(backRight - previousBackRight,
-                robot.backRight, PedroPathingConfig.RIGHT_REAR_ENCODER_DIRECTION);
-        previousFrontLeft = frontLeft;
-        previousFrontRight = frontRight;
-        previousBackLeft = backLeft;
-        previousBackRight = backRight;
+        double frontLeftDelta = pedroNormalizedDelta(frontLeftPosition - previousFrontLeft,
+                frontLeft, PedroPathingConfig.LEFT_FRONT_ENCODER_DIRECTION);
+        double frontRightDelta = pedroNormalizedDelta(frontRightPosition - previousFrontRight,
+                frontRight, PedroPathingConfig.RIGHT_FRONT_ENCODER_DIRECTION);
+        double backLeftDelta = pedroNormalizedDelta(backLeftPosition - previousBackLeft,
+                backLeft, PedroPathingConfig.LEFT_REAR_ENCODER_DIRECTION);
+        double backRightDelta = pedroNormalizedDelta(backRightPosition - previousBackRight,
+                backRight, PedroPathingConfig.RIGHT_REAR_ENCODER_DIRECTION);
+        previousFrontLeft = frontLeftPosition;
+        previousFrontRight = frontRightPosition;
+        previousBackLeft = backLeftPosition;
+        previousBackRight = backRightPosition;
 
         // Keep the encoder directions and mecanum sums identical to Pedro's DriveEncoderLocalizer.
         double forwardTicks = frontLeftDelta + frontRightDelta + backLeftDelta + backRightDelta;
@@ -70,8 +92,8 @@ public final class FieldPoseEstimator {
         double forward = forwardTicks * PedroPathingConfig.FORWARD_TICKS_TO_INCHES;
         double strafe = strafeTicks * PedroPathingConfig.STRAFE_TICKS_TO_INCHES;
 
-        double yaw = robot.imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS);
-        double heading = wrapRadians(yaw - startYawRadians);
+        double yaw = imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS);
+        double heading = wrapRadians(imuHeadingDirection * (yaw - startYawRadians));
         double headingChange = wrapRadians(heading - previousHeadingRadians);
         double midpointHeading = previousHeadingRadians + headingChange * 0.5;
         previousHeadingRadians = heading;
@@ -94,8 +116,8 @@ public final class FieldPoseEstimator {
     /** Current robot heading relative to its orientation when the local pose was reset. */
     public double headingRadians() {
         if (!initialized) return 0.0;
-        double yaw = robot.imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS);
-        return wrapRadians(yaw - startYawRadians);
+        double yaw = imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS);
+        return wrapRadians(imuHeadingDirection * (yaw - startYawRadians));
     }
 
     public boolean isCalibrated() {

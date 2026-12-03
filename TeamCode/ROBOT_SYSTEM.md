@@ -700,19 +700,26 @@ the separate speed-up acceleration and maximum velocity.
    Straight forward/reverse runs use a fixed left-side power factor, initially `0.950`; strafe and
    turning are unaffected. Telemetry shows the factor and its percentage reduction. Hold R1 and tap
    D-pad left/right to decrease/increase the factor by 0.01; hold L3 for 0.005 steps; Options+Triangle
-   resets it to 0.950. Start with a short forward run at the same low power and tune until the robot
-   tracks straight. Repeat in reverse. The live factor resets on each OpMode start; record a good
-   value for `CHECK_LEFT_SIDE_POWER_FACTOR_DEFAULT`.
+   resets it to 0.950. IMU heading hold is on by default during translation; R3 toggles it, and
+   right-stick X turns manually. Start with a short forward run at the same low power and tune until
+   the robot tracks straight. Repeat in reverse. The live factor resets on each OpMode start; record
+   a good value for `CHECK_LEFT_SIDE_POWER_FACTOR_DEFAULT`.
 12. **Measure Pedro scales.** Measure the foam tile and mark a repeatable origin. Restart the check
    at that origin, drive a measured forward distance, then repeat for strafe. Derive each scale by
    dividing measured distance by the matching Pedro-normalized tick delta; compare that result with
-   the current inch pose. Pedro encoder heading updates from `TURN_TICKS_TO_INCHES`; the field-pose
-   tracker uses the IMU heading. Current wheel-center dimensions and turn scale are recorded below.
-   To retune after changing the drive geometry, make a measured turn and calculate
-   `TURN_TICKS_TO_INCHES = turnRadians * (ROBOT_WIDTH_INCHES + ROBOT_LENGTH_INCHES) / signedTurnTicks`,
-   where `signedTurnTicks = -frontLeft + frontRight - backLeft + backRight` from the reported
-   deltas. Set the sign so a positive turn command produces the expected Pedro heading. Repeat the
-   checks, then save the foam-tile origin and scales in `PedroPathingConfig`. The foam tile gives a
+   both displayed poses. The check's IMU-fused pose uses unwrapped IMU heading to rotate translation;
+   Pedro's displayed wheel-only pose still uses the configured turn scale. The turn-scale fit uses
+   each loop's IMU delta and signed wheel turn ticks through yaw wrap. Clockwise, counterclockwise,
+   and mixed turns combine instead of canceling; it reports an estimate after at least 30 degrees of
+   qualifying rotation plus an R-squared fit score. Try forward/reverse, left/right strafe, both turn
+   directions, then a mixed diagonal or curved route. The screen shows input commands beside the
+   encoder+IMU pose estimate. Those sensors do not independently verify x/y ground truth; use tape
+   start/end marks to measure translation error. Compare the low-power turn fit with the configured
+   value before replacing `TURN_TICKS_TO_INCHES`. The fit is
+   `(ROBOT_WIDTH_INCHES + ROBOT_LENGTH_INCHES) * sum(q_i * angle_i) / sum(q_i * q_i)`, where
+   `q_i = -frontLeft + frontRight - backLeft + backRight` and `angle_i` is the matching unwrapped
+   IMU heading delta. Repeat the checks, then save the foam-tile origin and scales in
+   `PedroPathingConfig`. The foam tile gives a
    rough local baseline; verify its dimensions and retune the start pose and scales on the official
    field. The pose-based HIVE selector uses the forward and strafe scales and assumes the robot is
    facing midfield at TeleOp start; its 72-inch start-to-midfield value and camera transform are
@@ -747,7 +754,9 @@ The recorded odometry digital inputs are not decoded as pod counts. `Pedro Local
 the four drive motor encoders through PedroPathing 2.1.2's `DriveEncoderLocalizer` and starts at
 `(0, 0, 0)` on the foam tile. Its user-accepted scales are forward `0.00766448`, strafe `0.00690098`,
 and turn `0.01456799` inches per tick-equivalent. Field-pose tracking uses IMU heading while
-PedroPathing's drive encoder localizer uses the configured turn scale. PedroPathing 2.1.2
+PedroPathing's drive encoder localizer uses the configured turn scale. The tuning check now also
+reports a separate IMU-fused pose and an IMU-derived turn-scale suggestion; this does not change
+Pedro's wheel-only heading model or rewrite the source scale. PedroPathing 2.1.2
 computes the heading increment as
 `TURN_TICKS_TO_INCHES * (-frontLeft + frontRight - backLeft + backRight) / (ROBOT_WIDTH_INCHES + ROBOT_LENGTH_INCHES)`.
 The mode reports encoder deltas since it started and is for slow, manual data collection only, not

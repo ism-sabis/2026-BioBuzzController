@@ -21,6 +21,13 @@ public final class PedroPathingConfig {
     public static final double CHECK_DRIVE_POWER_STEP = 0.05;
     public static final double CHECK_DRIVE_POWER_FINE_STEP = 0.01;
     public static final double CHECK_DRIVE_POWER_SLOW_OVERRIDE = 0.08;
+    /** Pedro's positive heading and the check's field-heading convention are CCW-positive. */
+    public static final double CHECK_IMU_HEADING_DIRECTION = -1.0;
+    /** Proportional turn correction used by the check's optional IMU heading hold. */
+    public static final double CHECK_HEADING_HOLD_GAIN_PER_DEGREE = 0.08;
+    public static final double CHECK_HEADING_HOLD_MAX_TURN = 0.65;
+    /** Show an IMU-derived turn-scale estimate after at least this much net rotation. */
+    public static final double CHECK_MIN_TURN_CALIBRATION_RADIANS = Math.toRadians(30.0);
     /** Left drivetrain side factor for straight runs; the 0.95 default removes 5% of its power. */
     public static final double CHECK_LEFT_SIDE_POWER_FACTOR_DEFAULT = 0.95;
     public static final double CHECK_LEFT_SIDE_POWER_FACTOR_MIN = 0.70;

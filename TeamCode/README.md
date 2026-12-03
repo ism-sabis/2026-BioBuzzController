@@ -147,7 +147,12 @@ sides physically align at stow, then verify the level endpoints in Tuning withou
 
 `Pedro Localization Check` is a manual encoder/IMU calibration mode, not path following. It starts
 at local pose `(0, 0, 0)` using the accepted forward, strafe, and turn scales; field-pose tracking
-uses IMU heading.
+uses IMU heading. The check also reports an IMU-fused pose, holds heading while translating by
+default (R3 toggles the hold; right-stick X overrides it). It keeps separate encoder totals for
+forward/reverse and left/right strafe, then fits turn scale from pure clockwise/counterclockwise
+turns using IMU yaw deltas across angle wraps. A mixed route is for validating the combined pose.
+The input command and estimated pose are shown together. Encoders plus IMU still do not provide
+independent x/y ground truth, so use tape marks to measure endpoint error.
 Use Triangle to drive forward, X/Cross backward, Square to strafe left, Circle right, and right-stick
 X to turn. Straight forward/reverse runs reduce left-side power by the adjustable `Left side trim`
 factor (default 0.95); strafe and turning are unchanged. Hold Gamepad 1 `R1` with D-pad left/right to decrease or
@@ -155,7 +160,11 @@ increase that factor by 0.01 (`L3` held for 0.005); `Options+Triangle` resets it
 up/down adjusts the drive power cap in 5% steps (`L3` held for 1%); `Share/Back` resets to 15%, and
 `L1` temporarily caps power at 8%. The range is 5-100%; high power can cause wheel slip and spoil
 distance readings. First verify all four Pedro-normalized encoder signs, then tune the left-side
-factor at low power before measuring forward, strafe, and turn scales. Keep autonomous disabled until
+factor at low power before measuring forward, strafe, and turn scales. Try forward and reverse,
+left and right strafe, clockwise and counterclockwise turns, then a mixed diagonal/curved route. The
+estimated turn scale is
+reported as both inches/tick and ticks/inch; it is a suggested value to compare against the configured
+scale, not an automatic edit to the source constant. Keep autonomous disabled until
 those calibrations pass; retune on the official field. The user has accepted the current scales for
 enabled field-pose tracking; verify signs and drift on the foam tile.
 
