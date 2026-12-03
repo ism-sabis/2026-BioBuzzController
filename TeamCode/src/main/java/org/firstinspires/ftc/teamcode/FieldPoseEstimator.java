@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode;
 
+import com.qualcomm.robotcore.hardware.DcMotor;
+
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 
 /**
@@ -49,19 +51,22 @@ public final class FieldPoseEstimator {
         int backLeft = robot.backLeft.getCurrentPosition();
         int backRight = robot.backRight.getCurrentPosition();
 
-        double frontLeftDelta = frontLeft - previousFrontLeft;
-        double frontRightDelta = frontRight - previousFrontRight;
-        double backLeftDelta = backLeft - previousBackLeft;
-        double backRightDelta = backRight - previousBackRight;
+        double frontLeftDelta = pedroNormalizedDelta(frontLeft - previousFrontLeft,
+                robot.frontLeft, PedroPathingConfig.LEFT_FRONT_ENCODER_DIRECTION);
+        double frontRightDelta = pedroNormalizedDelta(frontRight - previousFrontRight,
+                robot.frontRight, PedroPathingConfig.RIGHT_FRONT_ENCODER_DIRECTION);
+        double backLeftDelta = pedroNormalizedDelta(backLeft - previousBackLeft,
+                robot.backLeft, PedroPathingConfig.LEFT_REAR_ENCODER_DIRECTION);
+        double backRightDelta = pedroNormalizedDelta(backRight - previousBackRight,
+                robot.backRight, PedroPathingConfig.RIGHT_REAR_ENCODER_DIRECTION);
         previousFrontLeft = frontLeft;
         previousFrontRight = frontRight;
         previousBackLeft = backLeft;
         previousBackRight = backRight;
 
-        double forwardTicks = (frontLeftDelta + frontRightDelta + backLeftDelta
-                + backRightDelta) * 0.25;
-        double strafeTicks = (frontLeftDelta - frontRightDelta - backLeftDelta
-                + backRightDelta) * 0.25;
+        // Keep the encoder directions and mecanum sums identical to Pedro's DriveEncoderLocalizer.
+        double forwardTicks = frontLeftDelta + frontRightDelta + backLeftDelta + backRightDelta;
+        double strafeTicks = -frontLeftDelta + frontRightDelta + backLeftDelta - backRightDelta;
         double forward = forwardTicks * PedroPathingConfig.FORWARD_TICKS_TO_INCHES;
         double strafe = strafeTicks * PedroPathingConfig.STRAFE_TICKS_TO_INCHES;
 
@@ -99,6 +104,12 @@ public final class FieldPoseEstimator {
 
     public String positionUnits() {
         return isCalibrated() ? "in" : "uncalibrated drive units";
+    }
+
+    private static double pedroNormalizedDelta(double rawDelta, DcMotor motor,
+                                               double encoderDirection) {
+        double motorDirection = motor.getDirection() == DcMotor.Direction.FORWARD ? 1.0 : -1.0;
+        return rawDelta * encoderDirection * motorDirection;
     }
 
     private static double wrapRadians(double angle) {

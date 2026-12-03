@@ -16,10 +16,10 @@ called *starting estimates* below must be measured before relying on them near a
 | Mecanum drive | Four independently driven wheels | Field centric or robot centric open-loop mixing, slow mode, stick deadband |
 | Backboard slide | A linear mechanism named `backboardSlide` | Encoder-referenced extension with a software travel cap |
 | Turret | A rotating aiming mechanism | Direct manual and Limelight power; profiled encoder position for Flower targets |
-| Launcher | Ball launching motor | Hub velocity control to a target RPM; coasts when switched off |
-| Intake and gate | Ball transfer into the launcher | Timed feeding keeps the launcher-ready check; tuning has a manual gate test |
+| Launcher | Ball launching motor | Latched open-loop power presets in TeleOp; velocity mode remains in Tuning |
+| Intake and gate | Ball transfer into the launcher | Timed spin-up and feed pulses; manual gate control in the second Gamepad 2 layer |
 | Ramp | Two mirrored positional servos | Zero stow targets; paired level targets represent 75 degrees at the 48T gears |
-| Hood | One servo | Tuning jogs the position through its 0-to-1 command range |
+| Hood | One servo | TeleOp and Tuning jog within the 0-to-1 software range |
 | Odometry | Left and right pods configured as digital devices | Inputs are mapped; pod encoder counts are not decoded yet |
 | IMU and optional Limelight | Heading and fiducial sensing | Yaw for field centric drive; goal tag horizontal angle for turret aim when the camera is configured |
 
@@ -219,10 +219,10 @@ Robot Configuration as `limelight`.
 | `frontRight` | `DcMotorEx` | Direction reversed; `RUN_WITHOUT_ENCODER` | Mecanum drive |
 | `backLeft` | `DcMotorEx` | Direction reversed; `RUN_WITHOUT_ENCODER` | Mecanum drive |
 | `backRight` | `DcMotorEx` | Direction reversed; `RUN_WITHOUT_ENCODER` | Mecanum drive |
-| `intake` | `DcMotorEx` | `RUN_WITHOUT_ENCODER` | Runs during each feed pulse |
+| `intake` | `DcMotorEx` | `RUN_WITHOUT_ENCODER` | Gamepad 2 layer 1 D-pad control and timed feed pulses |
 | `turret` | `DcMotorEx` | Encoder reset on first init, then `RUN_USING_ENCODER`; brakes at zero power | Aiming and Flower rotation |
 | `backboardSlide` | `DcMotorEx` | Reversed direction; encoder reset on first init, then `RUN_USING_ENCODER`; brakes at zero power | Slide position and manual motion; positive ticks mean extension |
-| `launcher` | `DcMotorEx` | `RUN_USING_ENCODER`; zero-power behavior `FLOAT` (coasts) | Launcher velocity control |
+| `launcher` | `DcMotorEx` | `RUN_USING_ENCODER`; zero-power behavior `FLOAT` (coasts) | Open-loop TeleOp power; velocity diagnostic in Tuning |
 | `rampLeft` | `Servo` | Reversed direction; positioned at `RAMP_LEFT_STOW` (`0.0`) during init | Left side of ramp |
 | `rampRight` | `Servo` | Positioned at `RAMP_RIGHT_STOW` (`0.0`) during init | Right side of ramp |
 | `launcherGate` | `Servo` | Starts at `GATE_OPEN` during INIT and stays open through the active start until a gate command or feed request | Ball gate |
@@ -251,6 +251,11 @@ range. A negative command such as `-1` is outside the positional-servo range and
 The left servo is software-reversed in `RobotHardware`, so both servos use the same logical target;
 the reversal makes their physical rotation opposite. Do not complement the left/right target values
 as well, or the left side's travel will be wrong.
+
+**2026-12-02 — Flower macro and slide targets adjusted:** The user requested reducing both the
+backboard slide maximum and Flower extension target from 1850 to 1840 ticks, and setting the Flower
+turret target to +180 degrees from the turret encoder zero. The turret target matches the reported
+positive mechanical limit; confirm it is zeroed at home before using the macro.
 
 Drive motor directions are set from the raised-wheel Motor Test observation recorded above, and
 the user confirmed all four wheels spun forward with their assigned controls after the correction.
@@ -298,15 +303,18 @@ The current slide and turret limits are software checks. They do not detect a ja
 | --- | --- |
 | Left stick | Forward/back and strafe |
 | Right stick X | Turn |
-| Hold `RB` | Slow mode (`DRIVE_SLOW_SCALE`, default 40% speed) |
-| `Y` | Toggle field centric / robot centric; starts field centric |
+| Hold `RB` | Slow mode (`DRIVE_SLOW_SCALE`, currently 40% speed) |
+| Hold `LB` | Super slow mode at half the slow scale; takes priority over RB (currently 20%) |
+| `Y` | Toggle field centric / robot centric; starts robot centric |
 | `Back` | Reset field centric heading: the direction the robot faces now becomes field-forward |
+| Triggers | Unused |
 | During init, D-pad left/right | Select and save Red / Blue; switch to that alliance's Limelight pipeline |
 | During init, `X` | Re-zero the slide and turret encoders (both must be at home) |
-| `Start` | Temporarily bypass Flower's time lockout while held |
+| `Start` | Bypass Flower's time lockout while held, if that lock is enabled |
 
-The field centric mode resets IMU yaw when TeleOp starts, making the direction the robot faces at
-start the field-forward reference. The selected alliance is stored in Control Hub app preferences,
+Field centric mode resets IMU yaw when TeleOp starts, making the direction the robot faces at
+start the field-forward reference. TeleOp starts in robot centric mode; press `Y` to enable field
+centric driving. The selected alliance is stored in Control Hub app preferences,
 so it persists across OpMode restarts, Robot Controller restarts, and normal power cycles. Future
 autonomous OpModes should load it through `AllianceSelection.load(...)`. Alliance selection affects
 the Limelight pipeline and which goal tag ID the turret tracks; it does not rotate the drive axes or
@@ -317,24 +325,33 @@ clears the saved choice.
 
 | Input | Behavior |
 | --- | --- |
-| `A` / `B` / `X` / `Y` | Start 1 / 2 / 3 / 4-ball feed sequence (ignored while `Start` is held, so pairing with Start+A/B does not fire) |
-| `LB` | Toggle Flower mode, subject to the time lockout when turning it on |
-| `RB` | Toggle ramp between stow and level positional targets |
-| Hold left stick button + left stick Y | Manually extend/retract the slide |
-| Hold left stick button + right stick X | Directly control turret motor power; release rebases automatic hold to its current angle |
-| Hold left stick button + D-pad up/down | Set the ramp to level/stow |
-| Hold left stick button + D-pad right/left | Open/close the gate; opening requires launcher-ready speed |
-| `Back` | Cancel remaining feeds, close the gate, stop intake, and let the launcher coast down |
+| Hold `LT` | Select Layer 2 (trigger threshold 50%); release for Layer 1 |
+| Layer 1: `A` / `B` / `X` / `Y` | Feed 1 / 2 / 3 / 4 balls at the selected launcher power |
+| Layer 1: D-pad up/down | Run intake inward/reverse while held |
+| Layer 1: D-pad right/left | Toggle Flower / toggle ramp |
+| `LB` / `RB` in either layer | Manually turn turret counterclockwise / clockwise |
+| Layer 2: left stick Y | Manually extend/retract the slide |
+| Layer 2: right stick Y | Adjust the hood servo within its software range |
+| Layer 2: D-pad right/left | Open/close the gate (no RPM interlock) |
+| Layer 2: D-pad up/down | Select launcher power 1.0 / 0.8 and start or adjust spinning |
+| `Back` in either layer | Cancel feed, close gate, stop intake and launcher, and block other Gamepad 2 actions |
+| `Start` | Suppress A/B/X/Y feed requests while held |
+| Right trigger | Unused |
 
-An analog stick movement or D-pad command while manual control is enabled cancels the current feed
-sequence. Cancelling a sequence does not turn the launcher off; `Back` does. A newly selected ball
-sequence replaces the current remaining count rather than appending to it.
+The launcher uses open-loop power in TeleOp. Selecting power or requesting a feed starts the launcher;
+feeding waits for `FEED_SPINUP_SECONDS`, then opens the gate and runs the intake for each pulse.
+There is no RPM readiness check in TeleOp. Changing power cancels any queued feed and restarts the
+spin-up timer. A/B/X/Y feeds only work in Layer 1. Manual intake, slide, hood, turret, gate, Flower,
+or ramp commands cancel the current feed sequence but leave the launcher spinning. Gamepad 2 Back
+cancels the sequence, closes the gate, and stops both intake and launcher; the last selected power
+preset remains latched for later feeds. The launcher RPM controls in `BioBuzz Tuning` remain separate
+from this TeleOp power control.
 
-After a manual slide move, the slide holds where it was released. While manual override is held, the
-turret stick directly commands motor power, capped by `TURRET_MANUAL_MAX_POWER` and blocked if it
-would push beyond encoder soft limits. On release, the turret target is rebased to its current
-angle. Flower uses the profiled encoder controller. Outside Flower and manual control, Limelight
-`tx` drives capped proportional motor power; Limelight takes over again after manual control ends.
+Turret bumper control is capped by `TURRET_MANUAL_MAX_POWER` and blocked if it would push beyond the
+encoder soft limits; holding both bumpers commands zero power. Releasing the bumpers rebases automatic
+hold to the current angle. Flower uses the profiled encoder controller. Outside Flower and manual
+control, Limelight `tx` drives capped proportional motor power; Limelight takes over again after
+manual control ends. A manual slide move holds its release position.
 
 ## Runtime behavior
 
@@ -345,7 +362,8 @@ angle. Flower uses the profiled encoder controller. Outside Flower and manual co
 1. Clears the bulk cache so every encoder is read fresh once.
 2. Reads sticks and updates the mecanum drive powers.
 3. Handles Flower and ramp toggle edges.
-4. Applies manual ramp, gate, slide, and direct-power turret inputs; cancels feeding on manual mechanism input.
+4. Applies manual ramp, gate, slide, hood, and direct-power turret inputs; cancels queued feeding on
+   manual mechanism input.
 5. Moves the slide and profiled turret targets when no manual stick owns them; outside Flower mode,
    Limelight directly commands capped turret power from valid `tx` readings.
 6. Updates the launcher and advances the feed sequence.
@@ -372,10 +390,10 @@ position hold against gravity within that tolerance and no motion profile.
 Flower sets its targets once, when it is toggled. Manual adjustments made afterwards stay in place
 rather than being pulled back to the Flower positions.
 
-Flower activation is enabled when either the code switch `FLOWER_LOCKOUT_ENABLED` is false, Gamepad 1
-`Start` is held, or the remaining time in the configured `TELEOP_DURATION_SECONDS` is at most
-`FLOWER_UNLOCK_REMAINING_SECONDS`. Defaults are a 120-second TeleOp and a 60-second lockout. Turning
-Flower off is always allowed. Ramp state is independent.
+Flower activation is currently unlocked throughout TeleOp because `FLOWER_LOCKOUT_ENABLED` is
+false. If the switch is set true, Flower is also enabled while Gamepad 1 `Start` is held or when the
+remaining time is at most `FLOWER_UNLOCK_REMAINING_SECONDS` (60 seconds by default in a 120-second
+TeleOp). Turning Flower off is always allowed. Ramp state is independent.
 
 ### Turret and Limelight
 
@@ -453,37 +471,38 @@ do not command beyond `1.0`.
 
 The gate starts at `GATE_OPEN` (`0.38`) during INIT and remains open through the active start until
 a gate command or feed request takes control. It uses `GATE_CLOSED` (`0.11`) when closed and after
-the OpMode stops. Normal TeleOp and timed feeding retain the launcher-ready check. In
-`BioBuzz Tuning`, Circle manually opens the gate at any RPM for position testing; releasing it
+the OpMode stops. TeleOp layer 2 opens and closes it directly with D-pad right/left, without an RPM
+interlock. In `BioBuzz Tuning`, Circle manually opens the gate for position testing; releasing it
 returns the gate to the closed target. No gate position sensor is mapped.
 
 ### Launcher and feed sequence
 
-Launcher RPM is estimated as `abs(getVelocity()) * 60 / (LAUNCHER_TICKS_PER_REVOLUTION *
-LAUNCHER_GEAR_RATIO)`, with motor velocity reported in encoder ticks per second.
-`LAUNCHER_TICKS_PER_REVOLUTION` is the encoder count per revolution of the bare motor shaft.
-With `LAUNCHER_GEAR_RATIO` at `1.0`, every RPM figure is motor-shaft RPM; set it to the launcher
-motor's gearbox ratio to work in wheel RPM. A wrong value changes both displayed RPM and the
-gate-ready check.
-
-Selecting a sequence switches the launcher on and sets the remaining ball count. The launcher is
-held at `LAUNCHER_TARGET_RPM` by the hub's built-in velocity control (`setVelocity`), and it coasts
-when switched off because its zero-power behavior is `FLOAT`. The hub's default velocity PIDF is
-used unless `LAUNCHER_CUSTOM_PIDF` is true, in which case `LAUNCHER_P/I/D/F` are applied at init.
-The gate-ready threshold is `LAUNCHER_READY_RPM_FRACTION` of the target.
+TeleOp uses open-loop launcher power. Gamepad 2 layer 2 D-pad up/down selects `1.0`/`0.8` and
+starts the launcher; the last selected preset stays latched for later feeds. Back stops the launcher
+without clearing the selected preset. A/B/X/Y starts a feed sequence at
+the selected power. The launcher coasts when switched off because its zero-power behavior is
+`FLOAT`. If a feed button starts the launcher from off, the feed sequence waits
+`FEED_SPINUP_SECONDS`; if it has already spun for that long, feeding starts immediately. Changing
+power cancels any queued feed and restarts the spin-up timer.
 
 | Feed state | Action |
 | --- | --- |
 | `IDLE` | No ball is being fed; gate is normally closed and intake stopped |
-| `WAIT_READY` | Wait until measured launcher RPM reaches its ready threshold |
+| `WAIT_READY` | In TeleOp, wait for the configured spin-up delay to elapse; RPM is not checked |
 | `OPEN` | Open the gate and run intake for `FEED_OPEN_SECONDS` |
 | `GAP` | Close gate, stop intake, and wait `FEED_GAP_SECONDS` before the next ball |
 
-A pulse only starts while the launcher is ready. Once it has started it always runs for the full
-open time and counts as one ball, even if launcher speed dips as the ball passes. The next ball
-then waits for the gap and for speed to recover. Manual cancellation or `Back` clears the count,
-closes the gate, and stops the intake. When a sequence finishes, the launcher keeps spinning until
-`Back` switches it off.
+The full open pulse runs and counts as one ball. The next ball follows the configured gap without
+checking RPM recovery. Manual intake, slide, hood, turret, gate, Flower, or ramp inputs cancel the
+remaining feed sequence but leave the launcher spinning. Gamepad 2 Back cancels, closes the gate,
+stops the intake, and cuts launcher power.
+
+`BioBuzz Tuning` remains a separate velocity-control diagnostic: it uses `setVelocity` at
+`LAUNCHER_TARGET_RPM` and displays measured RPM. RPM is estimated as `abs(getVelocity()) * 60 /
+(LAUNCHER_TICKS_PER_REVOLUTION * LAUNCHER_GEAR_RATIO)`. `LAUNCHER_TICKS_PER_REVOLUTION` is the bare
+motor encoder count per revolution; the hub's default velocity PIDF is used unless
+`LAUNCHER_CUSTOM_PIDF` is true. `LAUNCHER_READY_RPM_FRACTION` is diagnostic-only and no longer gates
+TeleOp feeding.
 
 ## Calibration reference
 
@@ -496,8 +515,8 @@ claim about the final robot.
 | `STICK_DEADBAND` | `0.05` | Stick movement below this is ignored |
 | `DRIVE_SLOW_SCALE` | `0.40` | Drive speed multiplier in slow mode |
 | `FORWARD_POD_MOTOR_NAME`, `STRAFE_POD_MOTOR_NAME` | `""`, `""` | Motor encoder ports used by the existing optional pod reader; empty = disabled |
-| `SLIDE_MAX_TICKS` | `1850` | Maximum slide extension from zero |
-| `SLIDE_FLOWER_TICKS` | `1850` | Slide target in Flower mode; verify clearance at the measured maximum |
+| `SLIDE_MAX_TICKS` | `1840` | Maximum slide extension from zero |
+| `SLIDE_FLOWER_TICKS` | `1840` | Slide target in Flower mode; verify clearance at the measured maximum |
 | `SLIDE_KP` | `0.0030` | Slide power per encoder tick of position error |
 | `SLIDE_MAX_POWER` | `0.65` | Automatic slide power cap |
 | `SLIDE_MANUAL_POWER` | `0.45` | Manual slide power scale |
@@ -506,7 +525,7 @@ claim about the final robot.
 | `TURRET_PHYSICAL_MIN_DEGREES`, `TURRET_PHYSICAL_MAX_DEGREES` | `-210`, `180` | Reported travel from home; negative is counterclockwise |
 | `TURRET_LIMIT_MARGIN_DEGREES` | `0` | No software margin inside the reported endpoints |
 | `TURRET_MIN_DEGREES`, `TURRET_MAX_DEGREES` | `-210`, `180` | Software limits match the reported CCW/CW endpoints exactly |
-| `TURRET_FLOWER_DEGREES` | `45` | Flower turret target relative to home |
+| `TURRET_FLOWER_DEGREES` | `180` | Flower turret target relative to encoder zero/home; equals reported positive limit |
 | `TURRET_KP` | `0.0058` | Turret power per degree of profile-position error |
 | `TURRET_MIN_POWER` | `0.08` | Measured initial minimum automatic output outside tolerance |
 | `TURRET_MAX_POWER` | `1.0` | Output cap for the profiled turret controller |
@@ -539,22 +558,25 @@ claim about the final robot.
 | `RAMP_LEFT_STOW`, `RAMP_RIGHT_STOW` | `0.0`, `0.0` | Both init/stow commands |
 | `RAMP_LEFT_LEVEL`, `RAMP_RIGHT_LEVEL` | `1.0`, `1.0` | Starting paired targets for the 75-degree output move |
 | `GATE_CLOSED`, `GATE_OPEN` | `0.11`, `0.38` | Measured gate endpoints |
-| `HOOD_POSITION` | `1.0` | Hood startup target (maximum up); tuning range is 0 down to 1 up |
+| `HOOD_MIN_POSITION`, `HOOD_MAX_POSITION` | `0.0`, `1.0` | Current hood servo soft limits; narrow after checking linkage travel |
+| `HOOD_POSITION` | `1.0` | Hood startup target (maximum up) |
 | `LAUNCHER_TICKS_PER_REVOLUTION` | `28` | Launcher encoder ticks per bare motor-shaft revolution |
 | `LAUNCHER_GEAR_RATIO` | `1.0` | Launcher gearbox ratio; `1.0` = RPM values are motor-shaft RPM |
-| `LAUNCHER_TARGET_RPM` | `6000` | Nominal motor-shaft free-speed test target; unloaded test only |
-| `LAUNCHER_READY_RPM_FRACTION` | `0.95` | Fraction of target RPM required before feeding |
+| `LAUNCHER_TARGET_RPM` | `6000` | Robot Tuning velocity-mode diagnostic target; not used by TeleOp |
+| `LAUNCHER_READY_RPM_FRACTION` | `0.95` | Robot Tuning diagnostic threshold; not used by TeleOp feeds |
 | `LAUNCHER_CUSTOM_PIDF`, `LAUNCHER_P/I/D/F` | `false`, `10/3/0/0` | Optional replacement for the hub's default velocity PIDF |
+| `FEED_SPINUP_SECONDS` | `0.5` | Open-loop spin-up delay before the first feed pulse; tune on the robot |
 | `FEED_OPEN_SECONDS`, `FEED_GAP_SECONDS` | `0.22`, `0.16` | Gate/intake pulse and between-ball delay |
-| `INTAKE_POWER` | `0.80` | Intake motor power during an open pulse |
-| `FLOWER_LOCKOUT_ENABLED` | `true` | Enables Flower time restriction |
+| `INTAKE_POWER` | `0.80` | Manual D-pad intake power and intake power during each feed pulse |
+| `FLOWER_LOCKOUT_ENABLED` | `false` | Flower is unlocked for the full TeleOp; set true to restore the time restriction |
 | `TELEOP_DURATION_SECONDS` | `120` | Match time basis for lockout calculation |
 | `FLOWER_UNLOCK_REMAINING_SECONDS` | `60` | Remaining-time threshold for Flower |
 
 `RobotTuning` can adjust slide limits/gain, turret encoder ratio, asymmetric turret limits, position
 gain, minimum and maximum power, profile velocity, acceleration and braking, flip angle, tolerance,
 test step, Flower target, Limelight power gain/cap/deadband, ramp level pair and gate endpoints,
-launcher ratio/target RPM, and feed timings.
+launcher ratio/target RPM, and feed spin-up/open/gap timings. The feed spin-up selector changes the
+fixed TeleOp delay; the launcher RPM settings remain diagnostic-only for TeleOp.
 It provides a hood jog over 0..1 and a gate test that does not require launcher RPM. The tuner
 displays assignments to copy back into the config file. Its encoder displays are useful for
 measuring travel: record home and endpoint ticks, then calculate limits from the measured change
@@ -628,8 +650,8 @@ the separate speed-up acceleration and maximum velocity.
    horns so both sides align at zero, then verify the paired level target moves the 48T gears by
    75 degrees without binding.
 7. **Measure slide travel.** Hold the left stick button and use the left stick at low manual power.
-   Check that extension increases the encoder count. The measured endpoint and Flower target are
-   both set to 1850 ticks; verify the mechanism reaches that point with clearance and returns home
+   Check that extension increases the encoder count. The maximum and Flower target are both set to
+   1840 ticks; verify the mechanism reaches that point with clearance and returns home
    before relying on the Flower preset.
 8. **Verify turret calibration and response.** The corrected scale is `1274.5` ticks/revolution,
    based on a measured 90-degree turret move that displayed 64 degrees at the previous setting. It
@@ -650,37 +672,70 @@ the separate speed-up acceleration and maximum velocity.
    before changing another setting. Keep `TURRET_MIN_POWER = 0.08` for this run so the braking
    profile is the only changed value. Copy the displayed assignment into `RobotConfig.java` after
    validating it in both directions.
- 9. **Calibrate the launcher and gate.** Hold `A` with the wheel clear and no game piece loaded;
-   watch RPM and ready status. Tune the target and encoder ratio from measured behavior, not the
-   starting estimates. Hold `B` only after ready status to verify the gate opens and closes. Once
-   that passes, stop Tuning and use `BioBuzz TeleOp` to test one feed pulse with one game piece;
-   its feed-sequence request is on Gamepad 2. A second controller is needed for that check. Record
-   the safe speed, ready threshold, open time, and gap before trying multi-ball sequences.
-10. **Check Limelight aiming.** Confirm the `limelight` device is mapped, then set Red/Blue pipeline
-   indexes and 3.25 in tag size. Check the observed tag IDs, aim direction, direct-power response,
-   stale-frame stop/angle hold, and interaction with manual turret control. Adjust
-   `LIMELIGHT_DIRECT_POWER_PER_DEGREE` if tracking is too slow or turns away; keep the power cap low
-   until direction and deadband are confirmed. To prepare pose prediction, also measure the camera
-   center relative to the turret axis and camera yaw at turret zero, then verify signs against the
-   `Local pose` and `HIVE / pose aim` telemetry before enabling `FIELD_AIM_ENABLED`.
-11. **Collect a foam-tile Pedro baseline.** Measure the tile's actual length and mark a clear start
-   pose facing Pedro +X. Run `Pedro Localization Check` with Gamepad 1 left bumper held for its 8%
-   setting. Move forward along the tile by a measured distance, restart the check at the same origin,
-   then measure strafe separately. Use measured distance divided by the matching Pedro pose delta
-   for the forward and strafe scales; check that positive stick motion gives the expected sign. The
-   telemetry reports wheel tick deltas since OpMode start. Measure the drive wheel center-to-center
-   width and length. For one measured turn, calculate
+ 9. **Tune the launcher power and feed timing.** The Robot Tuning OpMode can spin the launcher in
+   velocity mode for diagnostics, but TeleOp uses open-loop power presets and does not use RPM as a
+   feed interlock. In TeleOp, test the 1.0 and 0.8 settings with the wheel clear first. Then use one
+   game piece to tune `FEED_SPINUP_SECONDS`, `FEED_OPEN_SECONDS`, and `FEED_GAP_SECONDS`; verify the
+   gate and intake pulse together before trying multi-ball sequences.
+10. **Tune live Limelight tracking.** During TeleOp INIT choose the alliance with Gamepad 1 D-pad
+   left/right. Confirm the selected pipeline index in `RobotConfig` matches the Limelight's AprilTag
+   36h11 pipeline and that the tag size is 3.25 in. The current scoring-tag range is Red 30-33 or
+   Blue 42-45. With Flower off and no manual turret override, put a scoring tag in the camera view.
+   Telemetry should report `tracking <ID>`, `tx`, and turret power. If it says `valid frame; no
+   fiducials detected`, fix the pipeline, tag family, focus/exposure, or camera view before changing
+   gains. Check that the turret turns toward the tag; tune `LIMELIGHT_DIRECT_POWER_PER_DEGREE` in
+   BioBuzz Tuning, keeping its power cap low. The camera's 45-degree upward pitch does not prevent
+   horizontal `tx` aiming when the tag is visible, but the current field-pose transform has no pitch
+   term. Keep `FIELD_AIM_ENABLED` off: dropout prediction and pose-based HIVE switching are not
+   calibrated. Live `tx` tracking holds the current turret angle when the tag is lost.
+11. **Calibrate straight driving and Pedro tracking.** Place the robot on the foam tile facing the
+   intended Pedro +X direction, clear the area, and start `Pedro Localization Check`. It begins with
+   a 15% cap. Triangle drives forward, Cross/X backward, Square left, and Circle right; right stick X
+   turns. D-pad up/down changes the cap by 5%; hold L3 for 1% steps; Share/Back resets to 15%; hold
+   L1 for an 8% temporary cap. Stay at low power: wheel slip invalidates distance readings.
+   Before tuning, drive forward briefly and verify all four `Pedro-normalized ticks` have the same
+   sign. Raw ticks are also shown; Pedro-normalized ticks apply both the configured motor direction
+   and Pedro encoder direction. If a normalized count is reversed or near zero, fix its direction,
+   encoder, or wheel contact first.
+   Straight forward/reverse runs use a fixed left-side power factor, initially `0.950`; strafe and
+   turning are unaffected. Telemetry shows the factor and its percentage reduction. Hold R1 and tap
+   D-pad left/right to decrease/increase the factor by 0.01; hold L3 for 0.005 steps; Options+Triangle
+   resets it to 0.950. Start with a short forward run at the same low power and tune until the robot
+   tracks straight. Repeat in reverse. The live factor resets on each OpMode start; record a good
+   value for `CHECK_LEFT_SIDE_POWER_FACTOR_DEFAULT`.
+12. **Measure Pedro scales.** Measure the foam tile and mark a repeatable origin. Restart the check
+   at that origin, drive a measured forward distance, then repeat for strafe. Derive each scale by
+   dividing measured distance by the matching Pedro-normalized tick delta; compare that result with
+   the provisional inch pose. Pedro heading remains fixed while
+   `TURN_TICKS_TO_INCHES` is zero. Measure wheel-center width and length, then make a measured turn
+   and calculate
    `TURN_TICKS_TO_INCHES = turnRadians * (ROBOT_WIDTH_INCHES + ROBOT_LENGTH_INCHES) / signedTurnTicks`,
    where `signedTurnTicks = -frontLeft + frontRight - backLeft + backRight` from the reported
    deltas. Set the sign so a positive turn command produces the expected Pedro heading. Repeat the
    checks, then save the foam-tile origin and scales in `PedroPathingConfig`. The foam tile gives a
    rough local baseline; verify its dimensions and retune the start pose and scales on the official
    field. The pose-based HIVE selector uses the forward and strafe scales and assumes the robot is
-   facing midfield at TeleOp start; set the measured start-to-midfield distance before enabling it.
-12. **Run integrated TeleOp checks.** Verify field/robot centric switch, heading reset, slow mode,
-   alliance selection, Flower lockout and Start override, independent ramp behavior, turret
-   unwinding at both limits, all feed counts, cancellation, and Back spin-down. Use two gamepads for
-   the full TeleOp input check, and watch the loop time on telemetry.
+   facing midfield at TeleOp start; set the measured start-to-midfield distance and calibrate the
+   Limelight camera transform before enabling it.
+
+**2026-12-02 — First foam-tile tuning readout:** Straight, strafe, and turn were separate program
+runs, with the encoders reset at each start; their tick counts are independent. At 20% power with left trim `0.770`, the
+95 7/8 in straight run reported raw encoder deltas FL `3161`, FR `3100`, BL `-3167`, BR `3081`.
+PedroPathing 2.1.2 multiplies each encoder by
+the motor direction as well as its configured encoder direction, so the old all-`+1` settings
+cancelled most of the forward sum. The current right-side encoder multipliers are `-1`; this maps the
+straight sample to `12509` forward tick-equivalents and a provisional `0.00766448 in/tick` scale.
+At 30% power, the 43 in strafe sample maps to pose delta `x=-115`, `y=6231`, giving provisional
+`0.00690098 in/tick`; its `-18.1 deg` IMU change makes that lateral scale a first-pass estimate that
+needs a repeat. The 360 deg turn sample at 30% power gives `8515` signed turn ticks after the same
+sign correction, with final IMU heading `2.3 deg`. The turn scale remains disabled until effective
+wheel-center width and length are measured and the turn direction is confirmed. `DRIVE_SCALE_CALIBRATED`
+remains false, keeping pose-based features disabled until the forward and strafe estimates repeat
+consistently.
+13. **Run integrated TeleOp checks.** Verify field/robot centric switch, heading reset, slow mode,
+   alliance selection, manual intake in both directions, Flower lockout and Start override,
+   independent ramp behavior, turret unwinding at both limits, all feed counts, cancellation, and
+   Back spin-down. Use two gamepads for the full TeleOp input check, and watch loop time.
 
 Compilation does not verify any of these physical behaviors. The unit tests cover only the drive
 math, turret target math, and feed sequence; the mechanisms and acceptance scenarios still require
@@ -690,8 +745,9 @@ on-robot commissioning.
 
 The recorded odometry digital inputs are not decoded as pod counts. `Pedro Localization Check` uses
 the four drive motor encoders through PedroPathing 2.1.2's `DriveEncoderLocalizer` and starts at
-`(0, 0, 0)` on the foam tile. Its forward and strafe scales are one until measured; with those
-provisional values, pose deltas are tick-equivalent units. `TURN_TICKS_TO_INCHES` is zero, so
+`(0, 0, 0)` on the foam tile. Its forward and strafe scales hold first-pass values from the
+2026-12-02 measurement; the mode labels them provisional and keeps pose-based features disabled.
+`TURN_TICKS_TO_INCHES` is zero, so
 heading stays fixed until a measured turn and wheel geometry establish the scale. PedroPathing 2.1.2
 computes the heading increment as
 `TURN_TICKS_TO_INCHES * (-frontLeft + frontRight - backLeft + backRight) / (ROBOT_WIDTH_INCHES + ROBOT_LENGTH_INCHES)`.

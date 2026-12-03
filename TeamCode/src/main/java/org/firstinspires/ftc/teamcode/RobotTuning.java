@@ -49,7 +49,7 @@ public class RobotTuning extends OpMode {
             "TURRET_PROFILE_ACCEL_DEG_PER_SEC_SQ", "TURRET_MAX_DEGREES",
             "TURRET_PROFILE_BRAKE_ACCEL_DEG_PER_SEC_SQ",
             "LIMELIGHT_DIRECT_POWER_PER_DEGREE", "LIMELIGHT_DIRECT_MAX_POWER",
-            "LIMELIGHT_DIRECT_DEADBAND_DEGREES"
+            "LIMELIGHT_DIRECT_DEADBAND_DEGREES", "FEED_SPINUP_SECONDS"
     };
 
     @Override
@@ -65,7 +65,7 @@ public class RobotTuning extends OpMode {
         if (robot.limelight != null) robot.limelight.start();
         rampTravel = 0.0;
         updateRampPositions();
-        hoodPosition = clamp01(robot.hood.getPosition());
+        hoodPosition = RobotConfig.clampHoodPosition(robot.hood.getPosition());
         telemetry.addLine("One-controller tuning ready. D-pad selects/adjusts; X fine, Y coarse.");
         telemetry.update();
     }
@@ -91,7 +91,7 @@ public class RobotTuning extends OpMode {
             double hoodStick = MecanumMath.deadband(-gamepad1.right_stick_y,
                     RobotConfig.STICK_DEADBAND);
             if (hoodStick != 0.0) {
-                hoodPosition = clamp01(hoodPosition + hoodStick * 0.002);
+                hoodPosition = RobotConfig.clampHoodPosition(hoodPosition + hoodStick * 0.002);
                 RobotConfig.HOOD_POSITION = hoodPosition;
                 robot.hood.setPosition(hoodPosition);
             }
@@ -147,7 +147,7 @@ public class RobotTuning extends OpMode {
 
         // Bench tuning lets Circle open the gate at any RPM; releasing it selects GATE_CLOSED.
         shooter.setSpinning(gamepad1.a);
-        shooter.setManualGateForTesting(gamepad1.b && !turretTargetMode);
+        shooter.setManualGate(gamepad1.b && !turretTargetMode);
         shooter.update(System.nanoTime() / 1.0e9);
 
         telemetry.addData("Selected", "%s (%d/%d)", names[selected], selected + 1, names.length);
@@ -256,6 +256,8 @@ public class RobotTuning extends OpMode {
                     RobotConfig.LIMELIGHT_DIRECT_MAX_POWER + delta * 0.05); break;
             case 27: RobotConfig.LIMELIGHT_DIRECT_DEADBAND_DEGREES = Math.max(0.0,
                     RobotConfig.LIMELIGHT_DIRECT_DEADBAND_DEGREES + delta * 0.1); break;
+            case 28: RobotConfig.FEED_SPINUP_SECONDS = Math.max(0.0,
+                    RobotConfig.FEED_SPINUP_SECONDS + delta * 0.1); break;
             default: break;
         }
     }
@@ -290,6 +292,7 @@ public class RobotTuning extends OpMode {
             case 25: return RobotConfig.LIMELIGHT_DIRECT_POWER_PER_DEGREE;
             case 26: return RobotConfig.LIMELIGHT_DIRECT_MAX_POWER;
             case 27: return RobotConfig.LIMELIGHT_DIRECT_DEADBAND_DEGREES;
+            case 28: return RobotConfig.FEED_SPINUP_SECONDS;
             default: return 0.0;
         }
     }

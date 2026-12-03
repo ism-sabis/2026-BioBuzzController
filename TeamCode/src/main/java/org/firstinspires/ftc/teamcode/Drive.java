@@ -5,7 +5,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 /** Mecanum drive with field centric and robot centric modes. */
 public final class Drive {
     private final RobotHardware robot;
-    private boolean fieldCentric = true;
+    private boolean fieldCentric = false;
 
     public Drive(RobotHardware robot) {
         this.robot = robot;

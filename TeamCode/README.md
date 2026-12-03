@@ -15,9 +15,10 @@ Create these exact names in the Robot Configuration: `frontLeft`, `frontRight`, 
 `backRight`, `intake`, `turret`, `backboardSlide`, `launcher`, `rampLeft`, `rampRight`,
 `launcherGate`, `hood`, `odometryLeft`, `odometryRight`, and `imu`. The eight motors are mapped as
 `DcMotorEx`; the ramp, gate, and hood are positional `Servo` devices. The odometry names are mapped
-as digital inputs, but pod encoder counts are not decoded yet. The hood is mapped and can be jogged
-in Tuning, but no startup position is stored until calibrated. If any required name is missing,
-init stops with one error listing all of them. The Limelight is optional during bring-up; when
+as digital inputs, but pod encoder counts are not decoded yet. The hood starts at
+`RobotConfig.HOOD_POSITION` and can be adjusted in TeleOp or Tuning within the current 0.0-1.0
+software range; check the linkage travel before relying on either endpoint. If any required name is
+missing, init stops with one error listing all of them. The Limelight is optional during bring-up; when
 configured, name the Limelight 3A `limelight` to enable tag aiming.
 
 See [ROBOT_SYSTEM.md](ROBOT_SYSTEM.md#recorded-hub-port-layout) for the stored hub, port, and
@@ -36,25 +37,33 @@ USB facing up.
 The small badge beside an OpMode name in the Driver Station indicates which programming tool
 created it. `OBJ` means OnBot Java; it does not change what the OpMode does.
 
-Gamepad 1 sticks drive. Hold `RB` for slow mode. `Y` switches between field and robot centric
-drive, and `Back` resets the field centric heading to the way the robot is facing. During init,
-D-pad left selects Red and right selects Blue, and `X` re-zeroes the slide and turret. Hold `Start`
-to override the Flower lockout.
+Gamepad 1 left stick drives and strafes; right stick X turns. TeleOp starts robot centric. Hold `RB`
+for slow mode (`DRIVE_SLOW_SCALE`, currently 40%); hold `LB` for super slow mode at half that scale
+(currently 20%). `LB` takes priority if both bumpers are held. `Y` toggles field/robot centric drive,
+and `Back` resets field-centric heading. Gamepad 1 triggers are unused. During init, D-pad left/right
+selects Red/Blue and `X` re-zeros slide and turret. `Start` bypasses Flower's time lock if enabled;
+Flower is currently unlocked throughout TeleOp.
 
-Gamepad 2 `A`, `B`, `X`, and `Y` request one, two, three, and four balls. `LB` toggles Flower mode;
-`RB` toggles the ramp between stow and level. Hold the left stick button to enable manual control:
-the left stick moves the slide, right stick X directly
-controls turret motor power, D-pad up/down sets the ramp to level or stow, and D-pad right/left
-opens/closes the gate. Manual turret power is capped at
-`TURRET_MANUAL_MAX_POWER`; releasing manual control rebases automatic hold to the current angle.
-Flower presets use the profiled angle controller; Limelight tracking uses capped direct power from
-the camera's horizontal error. The gate opens only
-while launcher speed is ready. Any manual mechanism input cancels queued
-feeds. `Back` cancels feeding and switches the launcher off.
+Gamepad 2 has two layers, selected by holding `LT` (left trigger; threshold 50%). With LT released,
+`A`/`B`/`X`/`Y` feed 1/2/3/4 balls at the selected launcher power (default 1.0). The launcher uses
+open-loop power; a feed waits for `FEED_SPINUP_SECONDS`, then opens the gate and runs the intake for
+each timed pulse. `D-pad up/down` runs the intake inward/reverse while held; `D-pad right` toggles
+Flower and `D-pad left` toggles the ramp. `LB` turns the turret counterclockwise and `RB` clockwise, up to
+`TURRET_MANUAL_MAX_POWER`; the existing turret software limits still apply. Holding both bumpers
+stops manual turret motion.
 
-Flower activation is locked until the final 60 seconds of a 120-second TeleOp by default. Set
-`RobotConfig.FLOWER_LOCKOUT_ENABLED` false to disable that lockout. Ramp movement is independent of
-Flower mode.
+With LT held, the left stick Y moves the slide and right stick Y adjusts the hood within its
+`HOOD_MIN_POSITION` to `HOOD_MAX_POSITION` servo range. D-pad right/left opens/closes the gate;
+D-pad up selects launcher power 1.0 and D-pad down selects 0.8. Selecting a power starts the launcher
+and keeps it running until Gamepad 2 `Back`; the selected preset is retained for subsequent feeds.
+Turret bumper controls remain available in this layer. The right trigger is unused. Holding `Back` in
+either layer cancels feeding, closes the gate, stops the intake and launcher, and blocks other
+Gamepad 2 actions. Manual intake, slide, hood, turret, gate, Flower, or ramp commands cancel a
+queued feed. Gamepad 2 `Start` suppresses A/B/X/Y feed requests while held.
+
+Flower activation is currently unlocked throughout TeleOp. Set
+`RobotConfig.FLOWER_LOCKOUT_ENABLED` true to require the final 60 seconds of a 120-second TeleOp;
+holding Gamepad 1 `Start` bypasses that lock. Ramp movement is independent of Flower mode.
 
 When the Limelight 3A is configured, the turret starts by aiming at the alliance's scoring HIVE
 tags. If field pose aiming is calibrated and enabled, crossing midfield switches it to the
@@ -112,8 +121,9 @@ remain -210 and +180 degrees.
 
 Hold the left stick button while moving the left stick to jog the slide. Hold the right stick button
 while moving right stick X to directly power the turret motor. Hold LB or RB and move right stick Y
-to set the ramp to level or stow; hold left trigger with right stick Y to jog the hood. Hold Cross (FTC A) to spin
-the launcher; hold Circle (FTC B) without R2 to test the gate at any RPM.
+to set the ramp to level or stow; hold left trigger with right stick Y to jog the hood. Hold Cross
+(FTC A) to run the launcher in velocity mode for diagnostics; hold Circle (FTC B) without R2 to
+test the gate at any RPM. TeleOp uses open-loop power presets instead.
 
 Keep maximum velocity at 360 degrees/second, speed-up acceleration at 720 degrees/second-squared,
 and Kp at 0.0058. Braking acceleration is 190 degrees/second-squared. At 360 degrees/second, its
@@ -135,10 +145,18 @@ travel for both servos. Init commands both to stow position 0.0; the left servo'
 makes its physical direction opposite while keeping the same logical target. Index the horns so both
 sides physically align at stow, then verify the level endpoints in Tuning without binding.
 
-`Pedro Localization Check` is a low-power manual mode for collecting drive-encoder deltas from the
-foam tile. It starts at the local pose `(0, 0, 0)`, with raw tick-equivalent position units and
-heading scale disabled until measured. It does not follow a path. Keep autonomous disabled until the
-tile scale, wheel signs, robot geometry, and turn scale are calibrated; retune on the official field.
+`Pedro Localization Check` is a manual encoder/IMU calibration mode, not path following. It starts
+at local pose `(0, 0, 0)` with first-pass inch scales and an uncalibrated Pedro heading.
+Use Triangle to drive forward, X/Cross backward, Square to strafe left, Circle right, and right-stick
+X to turn. Straight forward/reverse runs reduce left-side power by the adjustable `Left side trim`
+factor (default 0.95); strafe and turning are unchanged. Hold Gamepad 1 `R1` with D-pad left/right to decrease or
+increase that factor by 0.01 (`L3` held for 0.005); `Options+Triangle` resets it to 0.95. D-pad
+up/down adjusts the drive power cap in 5% steps (`L3` held for 1%); `Share/Back` resets to 15%, and
+`L1` temporarily caps power at 8%. The range is 5-100%; high power can cause wheel slip and spoil
+distance readings. First verify all four Pedro-normalized encoder signs, then tune the left-side
+factor at low power before measuring forward, strafe, and turn scales. Keep autonomous disabled until those calibrations
+pass; retune on the official field. The current forward and strafe scales are first-pass estimates
+from one measured run each, so pose-based features remain disabled pending repeat checks.
 
 PedroPathing 3.0.2 is available through the Dairy Foundation Maven repository as
 `com.pedropathing:revhub:3.0.2`, with the optional AutoTune package

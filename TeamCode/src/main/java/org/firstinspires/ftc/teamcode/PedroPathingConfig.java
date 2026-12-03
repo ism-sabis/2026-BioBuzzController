@@ -10,18 +10,32 @@ public final class PedroPathingConfig {
     /** Local test origin on the foam tile; Pedro heading 0 points along +X. */
     public static final Pose FOAM_TILE_START = new Pose(0.0, 0.0, 0.0);
 
-    /**
-     * Uncalibrated scales keep the check useful for collecting raw encoder deltas. One tick is
-     * shown as one position unit, not one inch. Do not enable path following with these values.
-     */
+    /** First-pass measurement scales; repeat the checks before enabling pose-based features. */
     public static final boolean DRIVE_SCALE_CALIBRATED = false;
-    public static final double FORWARD_TICKS_TO_INCHES = 1.0;
-    public static final double STRAFE_TICKS_TO_INCHES = 1.0;
+    public static final double FORWARD_TICKS_TO_INCHES = 0.00766448;
+    public static final double STRAFE_TICKS_TO_INCHES = 0.00690098;
+    /** Default/limits for the manual power cap in Pedro Localization Check. */
+    public static final double CHECK_DRIVE_POWER_DEFAULT = 0.15;
+    public static final double CHECK_DRIVE_POWER_MIN = 0.05;
+    public static final double CHECK_DRIVE_POWER_MAX = 1.0;
+    public static final double CHECK_DRIVE_POWER_STEP = 0.05;
+    public static final double CHECK_DRIVE_POWER_FINE_STEP = 0.01;
+    public static final double CHECK_DRIVE_POWER_SLOW_OVERRIDE = 0.08;
+    /** Left drivetrain side factor for straight runs; the 0.95 default removes 5% of its power. */
+    public static final double CHECK_LEFT_SIDE_POWER_FACTOR_DEFAULT = 0.95;
+    public static final double CHECK_LEFT_SIDE_POWER_FACTOR_MIN = 0.70;
+    public static final double CHECK_LEFT_SIDE_POWER_FACTOR_MAX = 1.00;
+    public static final double CHECK_LEFT_SIDE_POWER_FACTOR_STEP = 0.01;
+    public static final double CHECK_LEFT_SIDE_POWER_FACTOR_FINE_STEP = 0.005;
     /** Pedro uses inches per turn tick, then divides by robotWidth + robotLength to get radians. */
     public static final double TURN_TICKS_TO_INCHES = 0.0;
     /** Placeholders; calibrate the effective drive wheel dimensions before using turn localization. */
     public static final double ROBOT_WIDTH_INCHES = 1.0;
     public static final double ROBOT_LENGTH_INCHES = 1.0;
+    public static final double LEFT_FRONT_ENCODER_DIRECTION = 1.0;
+    public static final double RIGHT_FRONT_ENCODER_DIRECTION = -1.0;
+    public static final double LEFT_REAR_ENCODER_DIRECTION = 1.0;
+    public static final double RIGHT_REAR_ENCODER_DIRECTION = -1.0;
 
     public static DriveEncoderConstants driveEncoderConstants() {
         return new DriveEncoderConstants()
@@ -30,12 +44,12 @@ public final class PedroPathingConfig {
                 .turnTicksToInches(TURN_TICKS_TO_INCHES)
                 .robotWidth(ROBOT_WIDTH_INCHES)
                 .robotLength(ROBOT_LENGTH_INCHES)
-                // RobotHardware normalizes each tested motor's positive power direction. Keep the
-                // Pedro encoder multipliers at +1 and confirm raw encoder signs in the check mode.
-                .leftFrontEncoderDirection(1.0)
-                .rightFrontEncoderDirection(1.0)
-                .leftRearEncoderDirection(1.0)
-                .rightRearEncoderDirection(1.0)
+                // Pedro's Encoder also multiplies by each motor's configured direction. The
+                // measured deltas require cancelling that extra reversal on the right side.
+                .leftFrontEncoderDirection(LEFT_FRONT_ENCODER_DIRECTION)
+                .rightFrontEncoderDirection(RIGHT_FRONT_ENCODER_DIRECTION)
+                .leftRearEncoderDirection(LEFT_REAR_ENCODER_DIRECTION)
+                .rightRearEncoderDirection(RIGHT_REAR_ENCODER_DIRECTION)
                 .leftFrontMotorName("frontLeft")
                 .rightFrontMotorName("frontRight")
                 .leftRearMotorName("backLeft")

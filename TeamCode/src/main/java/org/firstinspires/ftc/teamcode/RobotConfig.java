@@ -22,8 +22,8 @@ public final class RobotConfig {
     public static String STRAFE_POD_MOTOR_NAME = "";
 
     // ---- Backboard slide ----
-    public static int SLIDE_MAX_TICKS = 1850;
-    public static int SLIDE_FLOWER_TICKS = 1850;
+    public static int SLIDE_MAX_TICKS = 1840;
+    public static int SLIDE_FLOWER_TICKS = 1840;
     public static double SLIDE_KP = 0.0030;
     public static double SLIDE_MAX_POWER = 0.65;
     public static double SLIDE_MANUAL_POWER = 0.45;
@@ -41,7 +41,8 @@ public final class RobotConfig {
             TURRET_PHYSICAL_MIN_DEGREES + TURRET_LIMIT_MARGIN_DEGREES;
     public static double TURRET_MAX_DEGREES =
             TURRET_PHYSICAL_MAX_DEGREES - TURRET_LIMIT_MARGIN_DEGREES;
-    public static double TURRET_FLOWER_DEGREES = 45.0;
+    /** Flower macro target relative to the turret encoder zero established at home. */
+    public static double TURRET_FLOWER_DEGREES = 180.0;
     public static double TURRET_KP = 0.0058;
     /** Measured initial breakaway value; verify it remains reliable in both directions. */
     public static double TURRET_MIN_POWER = 0.08;
@@ -127,8 +128,15 @@ public final class RobotConfig {
     public static double RAMP_LEFT_LEVEL = RAMP_RIGHT_LEVEL;
     public static double GATE_CLOSED = 0.11;
     public static double GATE_OPEN = 0.38;
+    /** Current software-limited hood servo range; narrow after checking mechanical travel. */
+    public static final double HOOD_MIN_POSITION = 0.0;
+    public static final double HOOD_MAX_POSITION = 1.0;
     /** Servo target for the hood: 0 is fully down and 1 is fully up. */
     public static double HOOD_POSITION = 1.0;
+
+    public static double clampHoodPosition(double position) {
+        return Math.max(HOOD_MIN_POSITION, Math.min(HOOD_MAX_POSITION, position));
+    }
 
     // ---- Launcher ----
     /** Encoder ticks per revolution of the bare motor shaft (28 for goBILDA Yellow Jacket). */
@@ -140,7 +148,7 @@ public final class RobotConfig {
     public static double LAUNCHER_GEAR_RATIO = 1.0;
     /** Nominal 6000 RPM motor-shaft free-speed test target; run with the wheel clear and unloaded. */
     public static double LAUNCHER_TARGET_RPM = 6000.0;
-    /** Fraction of target RPM the launcher must reach before a ball is fed. */
+    /** Robot Tuning diagnostic only; TeleOp feed timing does not use this RPM threshold. */
     public static double LAUNCHER_READY_RPM_FRACTION = 0.95;
     /** Set true to replace the hub's default velocity PIDF with the four values below. */
     public static boolean LAUNCHER_CUSTOM_PIDF = false;
@@ -150,12 +158,15 @@ public final class RobotConfig {
     public static double LAUNCHER_F = 0.0;
 
     // ---- Feeding ----
+    /** Open-loop launcher spin-up time before the first feed pulse; adjustable in Robot Tuning. */
+    public static double FEED_SPINUP_SECONDS = 0.5;
     public static double FEED_OPEN_SECONDS = 0.22;
     public static double FEED_GAP_SECONDS = 0.16;
+    /** Intake power used for manual D-pad control and timed feed pulses. */
     public static double INTAKE_POWER = 0.80;
 
     // ---- Flower lockout ----
-    public static boolean FLOWER_LOCKOUT_ENABLED = true;
+    public static boolean FLOWER_LOCKOUT_ENABLED = false;
     public static double TELEOP_DURATION_SECONDS = 120.0;
     public static double FLOWER_UNLOCK_REMAINING_SECONDS = 60.0;
 }

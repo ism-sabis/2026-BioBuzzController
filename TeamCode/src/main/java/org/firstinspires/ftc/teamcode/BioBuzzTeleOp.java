@@ -9,6 +9,10 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
  */
 @TeleOp(name = "BioBuzz TeleOp", group = "BioBuzz")
 public class BioBuzzTeleOp extends LinearOpMode {
+    private static final double GAMEPAD_2_LAYER_TRIGGER_THRESHOLD = 0.5;
+    private static final double LAUNCHER_FULL_POWER = 1.0;
+    private static final double LAUNCHER_REDUCED_POWER = 0.8;
+
     private RobotHardware robot;
     private Drive drive;
     private Slide slide;
@@ -29,15 +33,24 @@ public class BioBuzzTeleOp extends LinearOpMode {
     private boolean previousB;
     private boolean previousX;
     private boolean previousY;
-    private boolean previousManualEnabled;
+    private boolean previousShooterPowerUp;
+    private boolean previousShooterPowerDown;
+    private boolean slideManualActive;
+    private boolean turretManualActive;
+    private boolean manualMechanismInput;
     private long previousLoopNanos;
     private double loopMillis;
+    private double hoodPosition;
+    private double manualIntakeRequest;
+    private String intakeStatus = "feed controlled";
 
     @Override
     public void runOpMode() {
         alliance = AllianceSelection.load(hardwareMap.appContext);
         robot = new RobotHardware(hardwareMap);
         robot.initialize();
+        hoodPosition = RobotConfig.clampHoodPosition(RobotConfig.HOOD_POSITION);
+        robot.hood.setPosition(hoodPosition);
         drive = new Drive(robot);
         slide = new Slide(robot);
         turret = new Turret(robot);
@@ -97,9 +110,12 @@ public class BioBuzzTeleOp extends LinearOpMode {
             previousLoopNanos = now;
 
             updateDrive();
+            manualMechanismInput = false;
             updateModeButtons();
             updateMechanisms();
+            updateIntake();
             updateShooter(now / 1.0e9);
+            applyManualIntake();
             updateTelemetry();
             idle();
         }
@@ -189,28 +205,38 @@ public class BioBuzzTeleOp extends LinearOpMode {
         if (gamepad1.back && !previousDriveBack) drive.resetHeading();
         previousDriveBack = gamepad1.back;
 
-        double scale = gamepad1.right_bumper ? RobotConfig.DRIVE_SLOW_SCALE : 1.0;
+        double scale = gamepad1.left_bumper
+                ? RobotConfig.DRIVE_SLOW_SCALE * 0.5
+                : gamepad1.right_bumper ? RobotConfig.DRIVE_SLOW_SCALE : 1.0;
         drive.drive(-gamepad1.left_stick_y, -gamepad1.left_stick_x, -gamepad1.right_stick_x,
                 scale);
     }
 
     private void updateModeButtons() {
-        boolean flowerPressed = gamepad2.left_bumper;
-        if (flowerPressed && !previousFlowerButton) {
+        boolean layerTwo = isGamepad2LayerTwo();
+        boolean flowerPressed = gamepad2.dpad_right;
+        if (!gamepad2.back && !layerTwo && flowerPressed && !gamepad2.dpad_left
+                && !previousFlowerButton) {
             if (flowerMode) {
                 flowerMode = false;
                 slide.setTarget(0);
                 turret.setTarget(0.0);
+                manualMechanismInput = true;
             } else if (flowerUnlocked()) {
                 flowerMode = true;
                 slide.setTarget(RobotConfig.SLIDE_FLOWER_TICKS);
                 turret.setTarget(RobotConfig.TURRET_FLOWER_DEGREES);
+                manualMechanismInput = true;
             }
         }
         previousFlowerButton = flowerPressed;
 
-        boolean rampPressed = gamepad2.right_bumper;
-        if (rampPressed && !previousRampButton) ramp.toggle();
+        boolean rampPressed = gamepad2.dpad_left;
+        if (!gamepad2.back && !layerTwo && rampPressed && !gamepad2.dpad_right
+                && !previousRampButton) {
+            ramp.toggle();
+            manualMechanismInput = true;
+        }
         previousRampButton = rampPressed;
     }
 
@@ -220,62 +246,130 @@ public class BioBuzzTeleOp extends LinearOpMode {
                 <= RobotConfig.FLOWER_UNLOCK_REMAINING_SECONDS;
     }
 
-    /** Manual overrides (hold Gamepad 2 left stick button), including direct turret motor power. */
+    /** Gamepad 2's bumpers jog the turret; LT selects slide, hood, gate and launcher controls. */
     private void updateMechanisms() {
-        boolean manualEnabled = gamepad2.left_stick_button;
-        double slideStick = manualEnabled
-                ? MecanumMath.deadband(-gamepad2.left_stick_y, RobotConfig.STICK_DEADBAND) : 0.0;
-        double turretStick = manualEnabled
-                ? MecanumMath.deadband(gamepad2.right_stick_x, RobotConfig.STICK_DEADBAND) : 0.0;
-        boolean gateInput = manualEnabled && (gamepad2.dpad_left || gamepad2.dpad_right);
-        boolean rampInput = manualEnabled && (gamepad2.dpad_up || gamepad2.dpad_down);
-
-        if (slideStick != 0.0 || turretStick != 0.0 || gateInput || rampInput) {
-            shooter.cancelFeed();
-        }
-        if (rampInput) ramp.set(gamepad2.dpad_up);
         ramp.apply();
-        if (gateInput) {
-            if (gamepad2.dpad_left) {
-                shooter.setManualGate(false);
-            } else if (shooter.ready()) {
-                shooter.setManualGate(true);
-            }
+
+        if (gamepad2.back) {
+            manualMechanismInput = true;
+            slide.manual(0.0);
+            slideManualActive = false;
+            turret.manualPower(0.0);
+            turretManualActive = true;
+            return;
         }
+
+        boolean layerTwo = isGamepad2LayerTwo();
+        double slideStick = layerTwo
+                ? MecanumMath.deadband(-gamepad2.left_stick_y, RobotConfig.STICK_DEADBAND) : 0.0;
         if (slideStick != 0.0) {
+            manualMechanismInput = true;
+            shooter.cancelFeed();
             slide.manual(slideStick);
+            slideManualActive = true;
         } else {
+            if (slideManualActive) slide.manual(0.0);
+            slideManualActive = false;
             slide.update();
         }
 
-        if (manualEnabled) {
-            turret.manualPower(turretStick);
+        if (layerTwo) {
+            double hoodStick = MecanumMath.deadband(-gamepad2.right_stick_y,
+                    RobotConfig.STICK_DEADBAND);
+            if (hoodStick != 0.0) {
+                manualMechanismInput = true;
+                shooter.cancelFeed();
+                hoodPosition = RobotConfig.clampHoodPosition(hoodPosition + hoodStick * 0.002);
+                RobotConfig.HOOD_POSITION = hoodPosition;
+                robot.hood.setPosition(hoodPosition);
+            }
+
+            boolean gateLeft = gamepad2.dpad_left;
+            boolean gateRight = gamepad2.dpad_right;
+            boolean launcherPowerInput = gamepad2.dpad_up || gamepad2.dpad_down;
+            if ((gateLeft || gateRight) && !launcherPowerInput) {
+                manualMechanismInput = true;
+                shooter.cancelFeed();
+                // D-pad left wins if both directions are reported in the same loop.
+                shooter.setManualGate(!gateLeft && gateRight);
+            }
+        }
+
+        boolean turretLeft = gamepad2.left_bumper;
+        boolean turretRight = gamepad2.right_bumper;
+        if (turretLeft || turretRight) {
+            manualMechanismInput = true;
+            shooter.cancelFeed();
+            double turretCommand = turretLeft == turretRight ? 0.0 : turretLeft ? -1.0 : 1.0;
+            turret.manualPower(turretCommand);
+            turretManualActive = true;
         } else {
-            if (previousManualEnabled) turret.releaseManualPower();
+            if (turretManualActive) turret.releaseManualPower();
+            turretManualActive = false;
             if (!flowerMode) {
                 // Flower mode owns the turret target; otherwise the Limelight does.
                 turret.trackTag(minTagId(), maxTagId(), fieldPose, fieldAimActive());
             }
             turret.update();
         }
-        previousManualEnabled = manualEnabled;
     }
 
     private void updateShooter(double nowSeconds) {
         if (gamepad2.back) {
             shooter.shutDown();
+        } else if (isGamepad2LayerTwo()) {
+            if (gamepad2.dpad_up && !gamepad2.dpad_down && !previousShooterPowerUp) {
+                shooter.selectPower(LAUNCHER_FULL_POWER, nowSeconds);
+            } else if (gamepad2.dpad_down && !gamepad2.dpad_up
+                    && !previousShooterPowerDown) {
+                shooter.selectPower(LAUNCHER_REDUCED_POWER, nowSeconds);
+            }
+        } else if (manualMechanismInput || manualIntakeRequest != 0.0) {
+            shooter.cancelFeed();
         } else if (!gamepad2.start) {
             // Start+A and Start+B pair a gamepad, so they must not also start a feed.
-            if (gamepad2.a && !previousA) shooter.startFeed(1);
-            if (gamepad2.b && !previousB) shooter.startFeed(2);
-            if (gamepad2.x && !previousX) shooter.startFeed(3);
-            if (gamepad2.y && !previousY) shooter.startFeed(4);
+            if (gamepad2.a && !previousA) shooter.startFeed(1, nowSeconds);
+            if (gamepad2.b && !previousB) shooter.startFeed(2, nowSeconds);
+            if (gamepad2.x && !previousX) shooter.startFeed(3, nowSeconds);
+            if (gamepad2.y && !previousY) shooter.startFeed(4, nowSeconds);
         }
         previousA = gamepad2.a;
         previousB = gamepad2.b;
         previousX = gamepad2.x;
         previousY = gamepad2.y;
+        previousShooterPowerUp = gamepad2.dpad_up;
+        previousShooterPowerDown = gamepad2.dpad_down;
         shooter.update(nowSeconds);
+    }
+
+    /** Intake controls are active only in Gamepad 2's base layer. */
+    private void updateIntake() {
+        manualIntakeRequest = 0.0;
+        if (!gamepad2.back && !isGamepad2LayerTwo()) {
+            if (gamepad2.dpad_up && !gamepad2.dpad_down) manualIntakeRequest = 1.0;
+            else if (gamepad2.dpad_down && !gamepad2.dpad_up) manualIntakeRequest = -1.0;
+        }
+        if (manualIntakeRequest != 0.0) {
+            manualMechanismInput = true;
+            shooter.cancelFeed();
+        }
+    }
+
+    private void applyManualIntake() {
+        if (manualIntakeRequest == 0.0) {
+            intakeStatus = gamepad2.back ? "stopped by Back" : "feed controlled";
+            return;
+        }
+
+        double power = manualIntakeRequest * RobotConfig.INTAKE_POWER;
+        robot.intake.setPower(power);
+        intakeStatus = manualIntakeRequest > 0.0
+                ? String.format("manual in %.0f%%", power * 100.0)
+                : String.format("manual reverse %.0f%%", Math.abs(power) * 100.0);
+    }
+
+    private boolean isGamepad2LayerTwo() {
+        return gamepad2.left_trigger > GAMEPAD_2_LAYER_TRIGGER_THRESHOLD;
     }
 
     private void updateTelemetry() {
@@ -310,8 +404,15 @@ public class BioBuzzTeleOp extends LinearOpMode {
         telemetry.addData("Limelight diagnostic", "%s", turret.limelightStatus());
         telemetry.addData("Ramp / gate", "%s / %s", ramp.status(),
                 shooter.gateOpen() ? "open" : "closed");
-        telemetry.addData("Launcher", "%.0f / %.0f RPM, ready=%s, spinning=%s", shooter.rpm(),
-                RobotConfig.LAUNCHER_TARGET_RPM, shooter.ready(), shooter.isSpinning());
+        telemetry.addData("Launcher", "power %.2f, spin-up %.1f / %.1f s, spinning=%s",
+                shooter.selectedPower(), shooter.spinupElapsedSeconds(),
+                RobotConfig.FEED_SPINUP_SECONDS, shooter.isSpinning());
+        telemetry.addData("Gamepad 2 layer", isGamepad2LayerTwo()
+                ? "LT: slide/hood/gate/power; bumpers turret"
+                : "base: feed/intake/Flower/ramp; bumpers turret");
+        telemetry.addData("Hood", "%.3f [%.1f, %.1f]", hoodPosition,
+                RobotConfig.HOOD_MIN_POSITION, RobotConfig.HOOD_MAX_POSITION);
+        telemetry.addData("Intake", intakeStatus);
         telemetry.addData("Feed", "%s, %d balls queued", shooter.feedState(),
                 shooter.ballsRemaining());
         telemetry.addData("Loop time", "%.0f ms", loopMillis);

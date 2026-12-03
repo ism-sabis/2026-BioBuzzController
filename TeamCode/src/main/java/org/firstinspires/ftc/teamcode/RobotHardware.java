@@ -144,9 +144,8 @@ public final class RobotHardware {
         // Start open during INIT; Shooter keeps it open through the active start until a gate
         // command or feed request takes control.
         launcherGate.setPosition(Ramp.clamp01(RobotConfig.GATE_OPEN));
-        if (RobotConfig.HOOD_POSITION >= 0.0 && RobotConfig.HOOD_POSITION <= 1.0) {
-            hood.setPosition(RobotConfig.HOOD_POSITION);
-        }
+        RobotConfig.HOOD_POSITION = RobotConfig.clampHoodPosition(RobotConfig.HOOD_POSITION);
+        hood.setPosition(RobotConfig.HOOD_POSITION);
         odometryLeft.setMode(DigitalChannel.Mode.INPUT);
         odometryRight.setMode(DigitalChannel.Mode.INPUT);
 

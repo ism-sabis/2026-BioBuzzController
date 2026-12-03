@@ -1,12 +1,10 @@
 package org.firstinspires.ftc.teamcode;
 
 /**
- * Decides when the gate is open while feeding a requested number of balls. It has no hardware
- * in it, so it can be tested on a laptop.
+ * Times gate-open pulses for a requested number of balls. It has no hardware in it.
  *
- * A pulse only starts while the launcher is at speed. Once it has started it always runs for the
- * full open time and counts as one ball: launcher speed is expected to dip as the ball goes
- * through, and cutting the pulse short there used to feed extra balls.
+ * The caller supplies the feed-start condition. TeleOp uses a fixed spin-up delay rather than
+ * measured RPM; once a pulse starts, it always runs for the full open time and counts as one ball.
  */
 public final class FeedSequencer {
     public enum State { IDLE, WAIT_READY, OPEN, GAP }
@@ -27,11 +25,11 @@ public final class FeedSequencer {
     }
 
     /** Call once per loop. */
-    public void update(boolean launcherReady, double nowSeconds, double openSeconds,
+    public void update(boolean feedStartAllowed, double nowSeconds, double openSeconds,
                        double gapSeconds) {
         switch (state) {
             case WAIT_READY:
-                if (launcherReady) {
+                if (feedStartAllowed) {
                     state = State.OPEN;
                     stateStartedSeconds = nowSeconds;
                 }
