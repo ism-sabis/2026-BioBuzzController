@@ -214,17 +214,21 @@ public final class Turret {
         Pose3D targetPose = tag.getTargetPoseCameraSpace();
         if (targetPose == null) return;
         Position cameraTarget = targetPose.getPosition().toUnit(DistanceUnit.INCH);
+        // Limelight camera coordinates use +X right, +Y down, and +Z forward. Pitching the
+        // optical axis up rotates some of camera-space +Y into robot-forward in the ground plane.
+        double pitch = Math.toRadians(RobotConfig.LIMELIGHT_CAMERA_PITCH_UP_DEGREES);
         double targetRight = cameraTarget.x;
-        double targetForward = cameraTarget.z;
-        double range = Math.hypot(targetRight, targetForward);
-        if (!Double.isFinite(range) || targetForward <= 0.0
-                || range < RobotConfig.LIMELIGHT_FIELD_TARGET_MIN_RANGE_INCHES
-                || range > RobotConfig.LIMELIGHT_FIELD_TARGET_MAX_RANGE_INCHES) {
+        double targetForward = cameraTarget.z * Math.cos(pitch)
+                + cameraTarget.y * Math.sin(pitch);
+        double cameraRange = Math.sqrt(cameraTarget.x * cameraTarget.x
+                + cameraTarget.y * cameraTarget.y + cameraTarget.z * cameraTarget.z);
+        if (!Double.isFinite(cameraRange) || targetForward <= 0.0
+                || cameraRange < RobotConfig.LIMELIGHT_FIELD_TARGET_MIN_RANGE_INCHES
+                || cameraRange > RobotConfig.LIMELIGHT_FIELD_TARGET_MAX_RANGE_INCHES) {
             return;
         }
 
-        // Turret encoder-positive is clockwise; IMU-positive and the configured camera offset
-        // are counter-clockwise. Limelight camera +X points right and +Z points forward.
+        // Turret encoder-positive is clockwise; IMU-positive and camera yaw are counterclockwise.
         double turretHeading = fieldPose.headingRadians() - Math.toRadians(degrees());
         double cameraHeading = turretHeading
                 + Math.toRadians(RobotConfig.LIMELIGHT_CAMERA_YAW_OFFSET_DEGREES);

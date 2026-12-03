@@ -66,13 +66,13 @@ Flower activation is currently unlocked throughout TeleOp. Set
 holding Gamepad 1 `Start` bypasses that lock. Ramp movement is independent of Flower mode.
 
 When the Limelight 3A is configured, the turret starts by aiming at the alliance's scoring HIVE
-tags. If field pose aiming is calibrated and enabled, crossing midfield switches it to the
-audience HIVE tags; crossing back switches to scoring again. A fresh tag pose is combined with
-drive encoder distance and IMU heading so the turret can keep pointing at the last observed target
-until it reacquires a tag or switches HIVE groups. The field-pose mode stays off until its drive scale,
-start-to-midfield distance, and camera-on-turret transform are calibrated in `RobotConfig` and
-`PedroPathingConfig`. With that mode off, live `tx` aiming works as before and a lost tag holds the
-current turret angle. Set the Red and Blue pipeline indexes to match the Limelight configuration.
+tags. Field-pose aiming is enabled with the accepted forward/strafe scales, a 72-inch start-to-
+midfield distance, and the updated camera transform. Crossing midfield switches to the audience
+HIVE tags; crossing back switches to scoring again. A fresh tag pose is combined with drive encoder
+distance and IMU heading so the turret can keep pointing at the last observed target until it
+reacquires a tag or switches HIVE groups. Verify pose signs and drift on the foam tile before
+relying on dropout prediction. Set the Red and Blue pipeline indexes to match the Limelight
+configuration.
 
 ## Build and deploy with ADB
 
@@ -146,7 +146,8 @@ makes its physical direction opposite while keeping the same logical target. Ind
 sides physically align at stow, then verify the level endpoints in Tuning without binding.
 
 `Pedro Localization Check` is a manual encoder/IMU calibration mode, not path following. It starts
-at local pose `(0, 0, 0)` with first-pass inch scales and an uncalibrated Pedro heading.
+at local pose `(0, 0, 0)` using the accepted forward, strafe, and turn scales; field-pose tracking
+uses IMU heading.
 Use Triangle to drive forward, X/Cross backward, Square to strafe left, Circle right, and right-stick
 X to turn. Straight forward/reverse runs reduce left-side power by the adjustable `Left side trim`
 factor (default 0.95); strafe and turning are unchanged. Hold Gamepad 1 `R1` with D-pad left/right to decrease or
@@ -154,9 +155,9 @@ increase that factor by 0.01 (`L3` held for 0.005); `Options+Triangle` resets it
 up/down adjusts the drive power cap in 5% steps (`L3` held for 1%); `Share/Back` resets to 15%, and
 `L1` temporarily caps power at 8%. The range is 5-100%; high power can cause wheel slip and spoil
 distance readings. First verify all four Pedro-normalized encoder signs, then tune the left-side
-factor at low power before measuring forward, strafe, and turn scales. Keep autonomous disabled until those calibrations
-pass; retune on the official field. The current forward and strafe scales are first-pass estimates
-from one measured run each, so pose-based features remain disabled pending repeat checks.
+factor at low power before measuring forward, strafe, and turn scales. Keep autonomous disabled until
+those calibrations pass; retune on the official field. The user has accepted the current scales for
+enabled field-pose tracking; verify signs and drift on the foam tile.
 
 PedroPathing 3.0.2 is available through the Dairy Foundation Maven repository as
 `com.pedropathing:revhub:3.0.2`, with the optional AutoTune package

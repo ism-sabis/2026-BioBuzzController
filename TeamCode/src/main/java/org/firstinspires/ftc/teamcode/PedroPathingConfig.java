@@ -10,8 +10,8 @@ public final class PedroPathingConfig {
     /** Local test origin on the foam tile; Pedro heading 0 points along +X. */
     public static final Pose FOAM_TILE_START = new Pose(0.0, 0.0, 0.0);
 
-    /** First-pass measurement scales; repeat the checks before enabling pose-based features. */
-    public static final boolean DRIVE_SCALE_CALIBRATED = false;
+    /** User-accepted forward/strafe measurement scales for current pose-based tracking. */
+    public static final boolean DRIVE_SCALE_CALIBRATED = true;
     public static final double FORWARD_TICKS_TO_INCHES = 0.00766448;
     public static final double STRAFE_TICKS_TO_INCHES = 0.00690098;
     /** Default/limits for the manual power cap in Pedro Localization Check. */
@@ -27,11 +27,11 @@ public final class PedroPathingConfig {
     public static final double CHECK_LEFT_SIDE_POWER_FACTOR_MAX = 1.00;
     public static final double CHECK_LEFT_SIDE_POWER_FACTOR_STEP = 0.01;
     public static final double CHECK_LEFT_SIDE_POWER_FACTOR_FINE_STEP = 0.005;
-    /** Pedro uses inches per turn tick, then divides by robotWidth + robotLength to get radians. */
-    public static final double TURN_TICKS_TO_INCHES = 0.0;
-    /** Placeholders; calibrate the effective drive wheel dimensions before using turn localization. */
-    public static final double ROBOT_WIDTH_INCHES = 1.0;
-    public static final double ROBOT_LENGTH_INCHES = 1.0;
+    /** Inches per signed turn tick, derived from the accepted 360-degree encoder sample. */
+    public static final double TURN_TICKS_TO_INCHES = 0.01456799;
+    /** User-measured wheel-center spacings converted from millimeters to inches. */
+    public static final double ROBOT_WIDTH_INCHES = 9.65945;
+    public static final double ROBOT_LENGTH_INCHES = 10.08315;
     public static final double LEFT_FRONT_ENCODER_DIRECTION = 1.0;
     public static final double RIGHT_FRONT_ENCODER_DIRECTION = -1.0;
     public static final double LEFT_REAR_ENCODER_DIRECTION = 1.0;

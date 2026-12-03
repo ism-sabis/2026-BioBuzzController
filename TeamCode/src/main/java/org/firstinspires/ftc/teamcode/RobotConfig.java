@@ -88,23 +88,21 @@ public final class RobotConfig {
     public static int RED_LIMELIGHT_PIPELINE = 0;
     public static int BLUE_LIMELIGHT_PIPELINE = 0;
 
-    /**
-     * Optional pose-based HIVE switching and Limelight dropout prediction. Leave disabled until
-     * drive encoder scales, the starting-to-midfield distance, and the camera-on-turret geometry
-     * have been measured. Live Limelight tx aiming still works while this is disabled.
-     */
-    public static boolean FIELD_AIM_ENABLED = false;
-    public static boolean LIMELIGHT_CAMERA_TRANSFORM_CALIBRATED = false;
+    /** Pose-based Limelight dropout prediction and midpoint HIVE switching. */
+    public static boolean FIELD_AIM_ENABLED = true;
+    public static boolean LIMELIGHT_CAMERA_TRANSFORM_CALIBRATED = true;
     /** Distance in inches from the TeleOp start pose to the field midpoint, along start-forward. */
-    public static double FIELD_MIDPOINT_FROM_START_INCHES = 0.0;
+    public static double FIELD_MIDPOINT_FROM_START_INCHES = 72.0;
     /** The two HIVE groups switch only after clearing this distance around the midpoint. */
     public static double HIVE_SWITCH_HYSTERESIS_INCHES = 8.0;
-    /** Fusion glass-center estimate at encoder zero; negative forward means behind the axis. */
-    public static double LIMELIGHT_CAMERA_FORWARD_OFFSET_INCHES = -4.465;
-    /** Fusion glass-center estimate at encoder zero; positive is robot-right. */
-    public static double LIMELIGHT_CAMERA_RIGHT_OFFSET_INCHES = 0.295;
-    /** User reports the Limelight faces backward when turret encoder angle is zero. */
+    /** CAD glass-center offset at encoder zero; negative means behind the turret axis. */
+    public static double LIMELIGHT_CAMERA_FORWARD_OFFSET_INCHES = -3.428;
+    /** CAD glass-center offset at encoder zero; positive is robot-right. */
+    public static double LIMELIGHT_CAMERA_RIGHT_OFFSET_INCHES = 0.0;
+    /** Camera yaw at turret encoder zero; positive is counterclockwise from chassis-forward. */
     public static double LIMELIGHT_CAMERA_YAW_OFFSET_DEGREES = 180.0;
+    /** Camera optical axis pitch above horizontal at turret encoder zero. */
+    public static double LIMELIGHT_CAMERA_PITCH_UP_DEGREES = 45.0;
     /** Reject implausibly short/long camera-space tag range when recording a field target. */
     public static double LIMELIGHT_FIELD_TARGET_MIN_RANGE_INCHES = 4.0;
     public static double LIMELIGHT_FIELD_TARGET_MAX_RANGE_INCHES = 180.0;

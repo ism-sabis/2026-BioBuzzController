@@ -41,7 +41,7 @@ the ramp remains an independent mechanism.
 | [`MotorTest.java`](src/main/java/org/firstinspires/ftc/teamcode/MotorTest.java) | Spins one drive wheel per button to check wiring and directions |
 | [`EncoderCheck.java`](src/main/java/org/firstinspires/ftc/teamcode/EncoderCheck.java) | Displays all eight motor encoder counts and applies short, one-at-a-time test pulses |
 | [`PedroLocalizationCheck.java`](src/main/java/org/firstinspires/ftc/teamcode/PedroLocalizationCheck.java) | Low-power manual drive-encoder calibration using PedroPathing |
-| [`PedroPathingConfig.java`](src/main/java/org/firstinspires/ftc/teamcode/PedroPathingConfig.java) | Foam-tile origin and provisional encoder scales |
+| [`PedroPathingConfig.java`](src/main/java/org/firstinspires/ftc/teamcode/PedroPathingConfig.java) | Foam-tile origin and user-accepted encoder scales |
 | [`PedroAutoShell.java`](src/main/java/org/firstinspires/ftc/teamcode/PedroAutoShell.java) | Disabled autonomous placeholder with no movement path |
 | [`TeamCode/build.gradle`](build.gradle) | TeamCode module dependencies |
 
@@ -430,22 +430,20 @@ returns across a hysteresis band. This local field pose uses the robot's TeleOp 
 `(0, 0)`, with +X pointing where the robot faced at start and +Y to its right. Start facing toward
 midfield for the one-dimensional crossing check to match the field.
 
-`FIELD_AIM_ENABLED` defaults to false. It only becomes active when the Pedro forward and strafe
-encoder scales are marked calibrated, `FIELD_MIDPOINT_FROM_START_INCHES` is positive, and
-`LIMELIGHT_CAMERA_TRANSFORM_CALIBRATED` is true. While active, the code combines drive encoder
-translation, IMU heading, and Limelight camera-space tag position to remember a seen tag in local
-field coordinates. On a dropout it points the turret toward that stored point using the turret's
-position controller until it reacquires a tag or switches HIVE groups. The stored point updates
-while the tag remains visible, which lets it follow a HIVE CELL as it tips. HIVE IDs do not provide
-robot localization; encoder drift can accumulate during a long dropout, so this prediction is only
-for short gaps.
+`FIELD_AIM_ENABLED` is currently true. It activates when the Pedro forward and strafe encoder scales
+are marked calibrated and `LIMELIGHT_CAMERA_TRANSFORM_CALIBRATED` is true. A positive
+`FIELD_MIDPOINT_FROM_START_INCHES` also enables scoring/audience HIVE switching; the current value is
+72 inches. The code combines drive encoder translation, IMU heading, and Limelight camera-space tag
+position (including camera-pitch compensation) to remember a seen tag in local field coordinates.
+On a dropout it points the turret toward that stored point using the turret's position controller
+until it reacquires a tag or switches HIVE groups. The stored point updates while the tag remains
+visible, which lets it follow a HIVE CELL as it tips. HIVE IDs do not provide robot localization;
+encoder drift can accumulate during a long dropout, so this prediction is only for short gaps.
 
-Before enabling it, measure the forward and strafe scales with `Pedro Localization Check`; set
-`DRIVE_SCALE_CALIBRATED` only after those measurements pass. Measure the camera center offset from
-the turret rotation axis and its yaw offset with the turret at zero, then enter those values in
-`RobotConfig`. Measure the robot-center distance from the selected TeleOp starting position to
-midfield and enter it in `FIELD_MIDPOINT_FROM_START_INCHES`. Use the telemetry's local pose on the
-foam tile to check signs and drift before enabling the feature. On a dropout without a valid,
+The user has accepted the forward, strafe, and turn scales, and `DRIVE_SCALE_CALIBRATED` is true.
+The camera center offset, yaw, and upward pitch are derived from the Master Assembly CAD with the
+turret mapped back to encoder zero; the start-to-midfield distance is set to 72 inches. Verify local
+pose signs and drift on the foam tile while using the feature. On a dropout without a valid,
 recent field target, the turret holds its current angle. With field aiming disabled, Limelight
 tracking remains direct power from `tx`, and a missing tag holds the current angle.
 
@@ -543,13 +541,14 @@ claim about the final robot.
 | `LIMELIGHT_MAX_STALENESS_MS` | `250` | Camera frames older than this are ignored |
 | `RED_TAG_MIN_ID`, `RED_TAG_MAX_ID` | `30`, `37` | AprilTag IDs the turret aims at on Red |
 | `BLUE_TAG_MIN_ID`, `BLUE_TAG_MAX_ID` | `38`, `45` | AprilTag IDs the turret aims at on Blue |
-| `FIELD_AIM_ENABLED` | `false` | Enables encoder/IMU pose prediction and midpoint HIVE switching after calibration |
-| `FIELD_MIDPOINT_FROM_START_INCHES` | `0` | Start-pose distance to midfield; zero keeps pose aiming inactive |
+| `FIELD_AIM_ENABLED` | `true` | Enables encoder/IMU pose prediction and midpoint HIVE switching |
+| `FIELD_MIDPOINT_FROM_START_INCHES` | `72` | Start-pose distance to midfield |
 | `HIVE_SWITCH_HYSTERESIS_INCHES` | `8` | Buffer around midfield to avoid rapid HIVE switching |
-| `LIMELIGHT_CAMERA_TRANSFORM_CALIBRATED` | `false` | Confirms turret-axis-to-camera offsets have been measured |
-| `LIMELIGHT_CAMERA_FORWARD_OFFSET_INCHES` | `-4.465` | CAD glass-center estimate at encoder zero; negative means behind the turret axis |
-| `LIMELIGHT_CAMERA_RIGHT_OFFSET_INCHES` | `0.295` | CAD glass-center estimate at encoder zero; positive means robot-right |
-| `LIMELIGHT_CAMERA_YAW_OFFSET_DEGREES` | `180` | User-reported camera heading at turret encoder zero |
+| `LIMELIGHT_CAMERA_TRANSFORM_CALIBRATED` | `true` | CAD geometry and turret-zero orientation are mapped to robot axes |
+| `LIMELIGHT_CAMERA_FORWARD_OFFSET_INCHES` | `-3.428` | Glass-center offset at encoder zero; negative means behind the turret axis |
+| `LIMELIGHT_CAMERA_RIGHT_OFFSET_INCHES` | `0.0` | Glass-center offset at encoder zero; positive is robot-right |
+| `LIMELIGHT_CAMERA_YAW_OFFSET_DEGREES` | `180` | Camera faces backward at turret encoder zero |
+| `LIMELIGHT_CAMERA_PITCH_UP_DEGREES` | `45` | Camera optical-axis pitch above horizontal; field-pose projection compensates for pitch |
 | `FIELD_AIM_MAX_DROPOUT_SECONDS` | `0` | Optional prediction timeout; zero means keep predicting until reacquisition or HIVE switch |
 | `RED_LIMELIGHT_PIPELINE`, `BLUE_LIMELIGHT_PIPELINE` | `0`, `0` | Limelight pipeline indexes |
 | `RAMP_DRIVE_GEAR_TEETH`, `RAMP_DRIVEN_GEAR_TEETH` | `12`, `48` | Gear tooth counts; output rotates opposite the input |
@@ -685,9 +684,10 @@ the separate speed-up acceleration and maximum velocity.
    fiducials detected`, fix the pipeline, tag family, focus/exposure, or camera view before changing
    gains. Check that the turret turns toward the tag; tune `LIMELIGHT_DIRECT_POWER_PER_DEGREE` in
    BioBuzz Tuning, keeping its power cap low. The camera's 45-degree upward pitch does not prevent
-   horizontal `tx` aiming when the tag is visible, but the current field-pose transform has no pitch
-   term. Keep `FIELD_AIM_ENABLED` off: dropout prediction and pose-based HIVE switching are not
-   calibrated. Live `tx` tracking holds the current turret angle when the tag is lost.
+   horizontal `tx` aiming when the tag is visible. Field-pose prediction now includes pitch
+   compensation, and field-pose tracking is enabled with the accepted scales and 72-inch midpoint.
+   Verify its signs and drift on the foam tile before relying on dropout prediction. Live `tx`
+   tracking holds the current turret angle when the tag is lost.
 11. **Calibrate straight driving and Pedro tracking.** Place the robot on the foam tile facing the
    intended Pedro +X direction, clear the area, and start `Pedro Localization Check`. It begins with
    a 15% cap. Triangle drives forward, Cross/X backward, Square left, and Circle right; right stick X
@@ -706,17 +706,17 @@ the separate speed-up acceleration and maximum velocity.
 12. **Measure Pedro scales.** Measure the foam tile and mark a repeatable origin. Restart the check
    at that origin, drive a measured forward distance, then repeat for strafe. Derive each scale by
    dividing measured distance by the matching Pedro-normalized tick delta; compare that result with
-   the provisional inch pose. Pedro heading remains fixed while
-   `TURN_TICKS_TO_INCHES` is zero. Measure wheel-center width and length, then make a measured turn
-   and calculate
+   the current inch pose. Pedro encoder heading updates from `TURN_TICKS_TO_INCHES`; the field-pose
+   tracker uses the IMU heading. Current wheel-center dimensions and turn scale are recorded below.
+   To retune after changing the drive geometry, make a measured turn and calculate
    `TURN_TICKS_TO_INCHES = turnRadians * (ROBOT_WIDTH_INCHES + ROBOT_LENGTH_INCHES) / signedTurnTicks`,
    where `signedTurnTicks = -frontLeft + frontRight - backLeft + backRight` from the reported
    deltas. Set the sign so a positive turn command produces the expected Pedro heading. Repeat the
    checks, then save the foam-tile origin and scales in `PedroPathingConfig`. The foam tile gives a
    rough local baseline; verify its dimensions and retune the start pose and scales on the official
    field. The pose-based HIVE selector uses the forward and strafe scales and assumes the robot is
-   facing midfield at TeleOp start; set the measured start-to-midfield distance and calibrate the
-   Limelight camera transform before enabling it.
+   facing midfield at TeleOp start; its 72-inch start-to-midfield value and camera transform are
+   enabled and should be checked against the field.
 
 **2026-12-02 — First foam-tile tuning readout:** Straight, strafe, and turn were separate program
 runs, with the encoders reset at each start; their tick counts are independent. At 20% power with left trim `0.770`, the
@@ -724,14 +724,14 @@ runs, with the encoders reset at each start; their tick counts are independent. 
 PedroPathing 2.1.2 multiplies each encoder by
 the motor direction as well as its configured encoder direction, so the old all-`+1` settings
 cancelled most of the forward sum. The current right-side encoder multipliers are `-1`; this maps the
-straight sample to `12509` forward tick-equivalents and a provisional `0.00766448 in/tick` scale.
-At 30% power, the 43 in strafe sample maps to pose delta `x=-115`, `y=6231`, giving provisional
-`0.00690098 in/tick`; its `-18.1 deg` IMU change makes that lateral scale a first-pass estimate that
-needs a repeat. The 360 deg turn sample at 30% power gives `8515` signed turn ticks after the same
-sign correction, with final IMU heading `2.3 deg`. The turn scale remains disabled until effective
-wheel-center width and length are measured and the turn direction is confirmed. `DRIVE_SCALE_CALIBRATED`
-remains false, keeping pose-based features disabled until the forward and strafe estimates repeat
-consistently.
+straight sample to `12509` forward tick-equivalents and a `0.00766448 in/tick` scale. At 30% power,
+the 43 in strafe sample maps to pose delta `x=-115`, `y=6231`, giving `0.00690098 in/tick`; its
+`-18.1 deg` IMU change remains a reason to recheck that measurement if pose drift appears. The 360
+deg turn sample at 30% power gives `8515` signed turn ticks after the same sign correction, with
+final IMU heading `2.3 deg`. The user accepted the forward/strafe scales for current tracking and
+`DRIVE_SCALE_CALIBRATED` is true. The user supplied wheel-center width `245.35 mm` and length
+`256.112 mm`, stored as `9.65945 in` and `10.08315 in`. Combined with the recorded `8515` signed
+turn ticks over one full revolution, `TURN_TICKS_TO_INCHES` is set to `0.01456799`.
 13. **Run integrated TeleOp checks.** Verify field/robot centric switch, heading reset, slow mode,
    alliance selection, manual intake in both directions, Flower lockout and Start override,
    independent ramp behavior, turret unwinding at both limits, all feed counts, cancellation, and
@@ -745,15 +745,14 @@ on-robot commissioning.
 
 The recorded odometry digital inputs are not decoded as pod counts. `Pedro Localization Check` uses
 the four drive motor encoders through PedroPathing 2.1.2's `DriveEncoderLocalizer` and starts at
-`(0, 0, 0)` on the foam tile. Its forward and strafe scales hold first-pass values from the
-2026-12-02 measurement; the mode labels them provisional and keeps pose-based features disabled.
-`TURN_TICKS_TO_INCHES` is zero, so
-heading stays fixed until a measured turn and wheel geometry establish the scale. PedroPathing 2.1.2
+`(0, 0, 0)` on the foam tile. Its user-accepted scales are forward `0.00766448`, strafe `0.00690098`,
+and turn `0.01456799` inches per tick-equivalent. Field-pose tracking uses IMU heading while
+PedroPathing's drive encoder localizer uses the configured turn scale. PedroPathing 2.1.2
 computes the heading increment as
 `TURN_TICKS_TO_INCHES * (-frontLeft + frontRight - backLeft + backRight) / (ROBOT_WIDTH_INCHES + ROBOT_LENGTH_INCHES)`.
 The mode reports encoder deltas since it started and is for slow, manual data collection only, not
-autonomous navigation. Record the actual foam-tile measurements, set `DRIVE_SCALE_CALIBRATED` only
-after all scales and wheel dimensions are confirmed, and repeat the checks. The autonomous shell
+autonomous navigation. Record the actual foam-tile measurements and repeat the checks when
+practical. The autonomous shell
 remains disabled with no path. Translate the local tile origin to a season-field starting pose only
 after the field geometry is available, and retune on the official field.
 
