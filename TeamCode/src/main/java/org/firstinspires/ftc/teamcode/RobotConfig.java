@@ -74,6 +74,12 @@ public final class RobotConfig {
     public static double TURRET_PROFILE_BRAKE_ACCEL_DEG_PER_SEC_SQ = 190.0;
     /** Power cap for direct joystick control of the turret motor. */
     public static double TURRET_MANUAL_MAX_POWER = 0.4;
+    /** Below this turret speed while powered (after the profile ends), it counts as not moving. */
+    public static double TURRET_STALL_VELOCITY_DEG_PER_SEC = 3.0;
+    /** Powered but not moving for this long: the automatic hold switches off. */
+    public static double TURRET_STALL_SECONDS = 0.4;
+    /** After a stall, holding resumes once the target or the turret moves this far. */
+    public static double TURRET_STALL_RESUME_DEGREES = 3.0;
 
     // ---- Limelight aiming (camera is mounted on the turret and turns with it) ----
     /** Direct turret power per degree of Limelight tx; make negative if tracking turns away. */

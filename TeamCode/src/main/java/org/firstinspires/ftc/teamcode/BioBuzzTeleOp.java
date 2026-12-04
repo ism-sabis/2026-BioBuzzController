@@ -393,9 +393,9 @@ public class BioBuzzTeleOp extends LinearOpMode {
                     turret.degrees(), turret.target(), RobotConfig.TURRET_MIN_DEGREES,
                     RobotConfig.TURRET_MAX_DEGREES);
         }
-        telemetry.addData("Turret output", "%+.3f power, %+.2f deg/s, %s",
+        telemetry.addData("Turret output", "%+.3f power, %+.2f deg/s, %s%s",
                 turret.lastPowerRequest(), turret.measuredVelocityDegreesPerSecond(),
-                turret.zeroPowerBehavior());
+                turret.zeroPowerBehavior(), turret.stalled() ? " (STALLED: hold off)" : "");
         telemetry.addData("Goal tag", "IDs %d-%d, %s", minTagId(), maxTagId(),
                 robot.limelight == null ? "Limelight not configured"
                         : turret.tagVisible()

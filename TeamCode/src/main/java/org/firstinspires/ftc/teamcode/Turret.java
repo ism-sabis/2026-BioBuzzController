@@ -22,6 +22,11 @@ public final class Turret {
     private String limelightStatus = "not checked yet";
     private double lastPowerRequest;
     private DcMotor.ZeroPowerBehavior zeroPowerBehavior = DcMotor.ZeroPowerBehavior.BRAKE;
+    /** True after an automatic move pushed without moving long enough to be treated as stalled. */
+    private boolean stalled;
+    private double stalledTargetDegrees;
+    private double stalledErrorDegrees;
+    private long stallStartNanos = -1L;
     private boolean profileInitialized;
     private double profilePositionDegrees;
     private double profileVelocityDegreesPerSecond;
@@ -87,6 +92,11 @@ public final class Turret {
     /** Last normalized power sent to the turret motor, for tuning telemetry. */
     public double lastPowerRequest() {
         return lastPowerRequest;
+    }
+
+    /** True while automatic holding is switched off because the turret stopped moving under power. */
+    public boolean stalled() {
+        return stalled;
     }
 
     public String zeroPowerBehavior() {
@@ -177,6 +187,7 @@ public final class Turret {
         manualPowerActive = false;
         fieldPredictionActive = false;
         limelightPowerActive = true;
+        clearStall();
         profileInitialized = false;
 
         double deadband = Math.max(0.0, RobotConfig.LIMELIGHT_DIRECT_DEADBAND_DEGREES);
@@ -296,6 +307,7 @@ public final class Turret {
 
     /** Applies joystick power directly to the turret motor, while enforcing encoder soft limits. */
     public void manualPower(double stick) {
+        clearStall();
         manualPowerActive = true;
         limelightPowerActive = false;
         fieldPredictionActive = false;
@@ -402,8 +414,49 @@ public final class Turret {
             }
         }
 
-        applyPowerRequest(TurretMath.limitPower(power, current, RobotConfig.TURRET_MIN_DEGREES,
-                RobotConfig.TURRET_MAX_DEGREES));
+        power = TurretMath.limitPower(power, current, RobotConfig.TURRET_MIN_DEGREES,
+                RobotConfig.TURRET_MAX_DEGREES);
+        applyPowerRequest(applyStallCutoff(power, finalError));
+    }
+
+    /**
+     * Stops an automatic move from pushing forever against something it cannot move: a hard
+     * stop short of the target, backlash, or an error the minimum power keeps kicking at. It only
+     * counts once the motion profile has finished, so a normal move is never cut while it starts.
+     * Once stalled, power stays off until the target moves or the turret drifts
+     * TURRET_STALL_RESUME_DEGREES from where it stalled.
+     */
+    private double applyStallCutoff(double power, double errorDegrees) {
+        double resume = Math.max(0.1, Math.abs(RobotConfig.TURRET_STALL_RESUME_DEGREES));
+        if (stalled) {
+            boolean targetMoved = Math.abs(targetDegrees - stalledTargetDegrees) > resume;
+            boolean drifted = Math.abs(errorDegrees - stalledErrorDegrees) > resume;
+            if (!targetMoved && !drifted) return 0.0;
+            clearStall();
+        }
+        boolean profileFinished = Math.abs(profileVelocityDegreesPerSecond) <= 1.0;
+        double speed = Math.abs(measuredVelocityDegreesPerSecond());
+        if (power == 0.0 || !profileFinished
+                || speed >= RobotConfig.TURRET_STALL_VELOCITY_DEG_PER_SEC) {
+            stallStartNanos = -1L;
+            return power;
+        }
+        long now = System.nanoTime();
+        if (stallStartNanos < 0L) {
+            stallStartNanos = now;
+            return power;
+        }
+        if ((now - stallStartNanos) / 1.0e9 < RobotConfig.TURRET_STALL_SECONDS) return power;
+        stalled = true;
+        stalledTargetDegrees = targetDegrees;
+        stalledErrorDegrees = errorDegrees;
+        stallStartNanos = -1L;
+        return 0.0;
+    }
+
+    private void clearStall() {
+        stalled = false;
+        stallStartNanos = -1L;
     }
 
     /**
@@ -440,6 +493,7 @@ public final class Turret {
     }
 
     public void stop() {
+        clearStall();
         manualPowerActive = false;
         limelightPowerActive = false;
         fieldPredictionActive = false;

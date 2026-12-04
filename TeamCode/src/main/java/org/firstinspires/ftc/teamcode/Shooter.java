@@ -28,7 +28,10 @@ public final class Shooter {
         feed.start(balls);
     }
 
-    /** Selects a latched open-loop power and starts or keeps the launcher spinning. */
+    /**
+     * Selects a latched open-loop power, starts or keeps the launcher spinning, and opens the gate.
+     * The gate stays open until a feed request, a manual gate-close, or shutDown().
+     */
     public void selectPower(double power, double nowSeconds) {
         double nextPower = clamp(power, 0.0, 1.0);
         boolean powerChanged = Math.abs(nextPower - selectedPower) > 1.0e-9;
@@ -38,9 +41,9 @@ public final class Shooter {
             spinStartedSeconds = nowSeconds;
             spinupElapsedSeconds = 0.0;
             feed.cancel();
-            initialGateOpen = false;
-            manualGateOpen = false;
         }
+        initialGateOpen = false;
+        manualGateOpen = true;
         velocityControl = false;
     }
 
