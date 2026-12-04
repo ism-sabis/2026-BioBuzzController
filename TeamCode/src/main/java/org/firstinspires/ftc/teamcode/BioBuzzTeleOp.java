@@ -290,7 +290,8 @@ public class BioBuzzTeleOp extends LinearOpMode {
             if (hoodStick != 0.0) {
                 manualMechanismInput = true;
                 shooter.cancelFeed();
-                hoodPosition = RobotConfig.clampHoodPosition(hoodPosition + hoodStick * 0.002);
+                hoodPosition = RobotConfig.clampHoodPosition(
+                        hoodPosition + hoodStick * RobotConfig.HOOD_MANUAL_RATE_PER_LOOP);
                 RobotConfig.HOOD_POSITION = hoodPosition;
                 robot.hood.setPosition(hoodPosition);
             }

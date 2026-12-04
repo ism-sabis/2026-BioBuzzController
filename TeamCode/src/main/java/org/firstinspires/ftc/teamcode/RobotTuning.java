@@ -91,7 +91,8 @@ public class RobotTuning extends OpMode {
             double hoodStick = MecanumMath.deadband(-gamepad1.right_stick_y,
                     RobotConfig.STICK_DEADBAND);
             if (hoodStick != 0.0) {
-                hoodPosition = RobotConfig.clampHoodPosition(hoodPosition + hoodStick * 0.002);
+                hoodPosition = RobotConfig.clampHoodPosition(
+                        hoodPosition + hoodStick * RobotConfig.HOOD_MANUAL_RATE_PER_LOOP);
                 RobotConfig.HOOD_POSITION = hoodPosition;
                 robot.hood.setPosition(hoodPosition);
             }
