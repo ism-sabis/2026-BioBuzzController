@@ -34,6 +34,12 @@ public final class RobotConfig {
     public static int SLIDE_BRAKE_ENGAGE_TICKS = 1500;
     /** Hysteresis prevents brake mode chatter around the engage threshold. */
     public static int SLIDE_BRAKE_RELEASE_TICKS = 1450;
+    /** Below this encoder speed while powered, the slide counts as not moving. */
+    public static double SLIDE_STALL_VELOCITY_TICKS_PER_SEC = 30.0;
+    /** Powered but not moving for this long: the position hold switches off. */
+    public static double SLIDE_STALL_SECONDS = 0.4;
+    /** After a stall, the hold comes back once the slide drifts this far or the target changes. */
+    public static int SLIDE_STALL_RESUME_TICKS = 60;
 
     // ---- Turret ----
     /** Calibrated: the prior scale showed 64 degrees over a measured 90-degree move. */

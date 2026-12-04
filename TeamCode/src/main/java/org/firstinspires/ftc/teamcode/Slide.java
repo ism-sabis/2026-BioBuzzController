@@ -8,6 +8,11 @@ public final class Slide {
     private int targetTicks;
     private double lastPowerRequest;
     private DcMotor.ZeroPowerBehavior zeroPowerBehavior;
+    /** True after the slide pushed without moving long enough to be treated as stalled. */
+    private boolean stalled;
+    private int stalledTarget;
+    private int stalledErrorTicks;
+    private long stallStartNanos = -1L;
 
     public Slide(RobotHardware robot) {
         this.robot = robot;
@@ -41,12 +46,18 @@ public final class Slide {
                 && lastPowerRequest == 0.0;
     }
 
+    /** True while the position hold is switched off because the slide stopped moving under power. */
+    public boolean stalled() {
+        return stalled;
+    }
+
     public void setTarget(int ticks) {
         targetTicks = clampTicks(ticks);
     }
 
     /** Moves by stick (+ extends) inside the soft limits and rebases the target to its position. */
     public void manual(double stick) {
+        clearStall();
         int ticks = position();
         targetTicks = clampTicks(ticks);
         updateZeroPowerBehavior(ticks);
@@ -67,13 +78,56 @@ public final class Slide {
         double error = clampTicks(targetTicks) - ticks;
         int homeBand = Math.max(0, RobotConfig.SLIDE_HOME_POWER_OFF_TICKS);
         boolean targetAndPositionAreHome = targetTicks <= homeBand && ticks <= homeBand;
-        lastPowerRequest = targetAndPositionAreHome ? 0.0
+        double power = targetAndPositionAreHome ? 0.0
                 : TurretMath.positionPower(error, RobotConfig.SLIDE_KP,
                         RobotConfig.SLIDE_MAX_POWER, RobotConfig.SLIDE_TOLERANCE_TICKS);
+        lastPowerRequest = applyStallCutoff(power, (int) Math.round(error));
         robot.backboardSlide.setPower(lastPowerRequest);
     }
 
+    /**
+     * Stops the position hold from pushing forever against something it cannot move: a hard stop,
+     * a bottom that the encoder reads as above home, or an error too small for the P power to move.
+     * Once stalled, power stays off until the target changes or the slide drifts
+     * SLIDE_STALL_RESUME_TICKS from where it stalled.
+     */
+    private double applyStallCutoff(double power, int errorTicks) {
+        if (stalled) {
+            boolean targetChanged = targetTicks != stalledTarget;
+            boolean drifted = Math.abs(errorTicks - stalledErrorTicks)
+                    > Math.max(1, RobotConfig.SLIDE_STALL_RESUME_TICKS);
+            if (!targetChanged && !drifted) return 0.0;
+            clearStall();
+        }
+        if (power == 0.0) {
+            stallStartNanos = -1L;
+            return 0.0;
+        }
+        double speed = Math.abs(robot.backboardSlide.getVelocity());
+        if (speed >= RobotConfig.SLIDE_STALL_VELOCITY_TICKS_PER_SEC) {
+            stallStartNanos = -1L;
+            return power;
+        }
+        long now = System.nanoTime();
+        if (stallStartNanos < 0L) {
+            stallStartNanos = now;
+            return power;
+        }
+        if ((now - stallStartNanos) / 1.0e9 < RobotConfig.SLIDE_STALL_SECONDS) return power;
+        stalled = true;
+        stalledTarget = targetTicks;
+        stalledErrorTicks = errorTicks;
+        stallStartNanos = -1L;
+        return 0.0;
+    }
+
+    private void clearStall() {
+        stalled = false;
+        stallStartNanos = -1L;
+    }
+
     public void stop() {
+        clearStall();
         updateZeroPowerBehavior(position());
         lastPowerRequest = 0.0;
         robot.backboardSlide.setPower(0.0);
