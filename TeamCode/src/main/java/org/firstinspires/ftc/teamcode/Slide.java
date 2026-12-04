@@ -79,7 +79,10 @@ public final class Slide {
         robot.backboardSlide.setPower(0.0);
     }
 
-    /** Float at home and through lower travel; engage the brake only near the raised end. */
+    /**
+     * Float at home (including negative encoder readings) and through lower travel; engage the
+     * brake only near the raised end.
+     */
     private void updateZeroPowerBehavior(int ticks) {
         int engageTicks = Math.max(0, Math.min(RobotConfig.SLIDE_MAX_TICKS,
                 RobotConfig.SLIDE_BRAKE_ENGAGE_TICKS));

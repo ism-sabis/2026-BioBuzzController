@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode;
 
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
+import com.qualcomm.robotcore.hardware.DcMotor;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
 import org.firstinspires.ftc.robotcore.external.navigation.Position;
@@ -10,6 +11,9 @@ import java.util.List;
 
 /** Turret: profiled Flower positions, direct Limelight tracking, and direct manual power. */
 public final class Turret {
+    private static final double ZERO_POWER_FLOAT_BELOW_DEG_PER_SEC = 0.5;
+    private static final double ZERO_POWER_BRAKE_ABOVE_DEG_PER_SEC = 1.0;
+
     private final RobotHardware robot;
     private double targetDegrees;
     private boolean tagVisible;
@@ -17,6 +21,7 @@ public final class Turret {
     private double lastTx;
     private String limelightStatus = "not checked yet";
     private double lastPowerRequest;
+    private DcMotor.ZeroPowerBehavior zeroPowerBehavior = DcMotor.ZeroPowerBehavior.BRAKE;
     private boolean profileInitialized;
     private double profilePositionDegrees;
     private double profileVelocityDegreesPerSecond;
@@ -82,6 +87,10 @@ public final class Turret {
     /** Last normalized power sent to the turret motor, for tuning telemetry. */
     public double lastPowerRequest() {
         return lastPowerRequest;
+    }
+
+    public String zeroPowerBehavior() {
+        return zeroPowerBehavior.toString();
     }
 
     public boolean limelightPowerActive() {
@@ -175,9 +184,8 @@ public final class Turret {
         double power = Math.abs(lastTx) <= deadband ? 0.0
                 : clamp(lastTx * RobotConfig.LIMELIGHT_DIRECT_POWER_PER_DEGREE,
                         -maxPower, maxPower);
-        lastPowerRequest = TurretMath.limitPower(power, degrees(),
-                RobotConfig.TURRET_MIN_DEGREES, RobotConfig.TURRET_MAX_DEGREES);
-        robot.turret.setPower(lastPowerRequest);
+        applyPowerRequest(TurretMath.limitPower(power, degrees(),
+                RobotConfig.TURRET_MIN_DEGREES, RobotConfig.TURRET_MAX_DEGREES));
     }
 
     private void handleMissingTag(String reason, FieldPoseEstimator fieldPose,
@@ -283,8 +291,7 @@ public final class Turret {
         profilePositionDegrees = current;
         profileVelocityDegreesPerSecond = 0.0;
         profileInitialized = false;
-        lastPowerRequest = 0.0;
-        robot.turret.setPower(lastPowerRequest);
+        applyPowerRequest(0.0);
     }
 
     /** Applies joystick power directly to the turret motor, while enforcing encoder soft limits. */
@@ -298,9 +305,8 @@ public final class Turret {
                 RobotConfig.TURRET_MAX_DEGREES);
         double powerCap = clamp(RobotConfig.TURRET_MANUAL_MAX_POWER, 0.0, 1.0);
         double power = clamp(stick, -1.0, 1.0) * powerCap;
-        lastPowerRequest = TurretMath.limitPower(power, current, RobotConfig.TURRET_MIN_DEGREES,
-                RobotConfig.TURRET_MAX_DEGREES);
-        robot.turret.setPower(lastPowerRequest);
+        applyPowerRequest(TurretMath.limitPower(power, current, RobotConfig.TURRET_MIN_DEGREES,
+                RobotConfig.TURRET_MAX_DEGREES));
     }
 
     /** Ends direct control and rebases the automatic hold target to the released position. */
@@ -315,8 +321,7 @@ public final class Turret {
         profilePositionDegrees = current;
         profileVelocityDegreesPerSecond = 0.0;
         profileInitialized = false;
-        lastPowerRequest = 0.0;
-        robot.turret.setPower(lastPowerRequest);
+        applyPowerRequest(0.0);
     }
 
     /** Drives every automatic target move with the acceleration-limited profile. */
@@ -397,9 +402,32 @@ public final class Turret {
             }
         }
 
-        lastPowerRequest = TurretMath.limitPower(power, current, RobotConfig.TURRET_MIN_DEGREES,
-                RobotConfig.TURRET_MAX_DEGREES);
-        robot.turret.setPower(lastPowerRequest);
+        applyPowerRequest(TurretMath.limitPower(power, current, RobotConfig.TURRET_MIN_DEGREES,
+                RobotConfig.TURRET_MAX_DEGREES));
+    }
+
+    /**
+     * Keep braking while a zero-power command is still slowing the turret, then let it coast
+     * once it is nearly stationary. This avoids holding the motor in BRAKE at rest without
+     * sacrificing the stop after releasing a moving turret.
+     */
+    private void applyPowerRequest(double power) {
+        lastPowerRequest = power;
+        double speed = Math.abs(measuredVelocityDegreesPerSecond());
+        DcMotor.ZeroPowerBehavior desired = DcMotor.ZeroPowerBehavior.BRAKE;
+        if (Math.abs(power) <= 1.0e-4) {
+            if (zeroPowerBehavior == DcMotor.ZeroPowerBehavior.FLOAT) {
+                desired = speed > ZERO_POWER_BRAKE_ABOVE_DEG_PER_SEC
+                        ? DcMotor.ZeroPowerBehavior.BRAKE : DcMotor.ZeroPowerBehavior.FLOAT;
+            } else if (speed <= ZERO_POWER_FLOAT_BELOW_DEG_PER_SEC) {
+                desired = DcMotor.ZeroPowerBehavior.FLOAT;
+            }
+        }
+        if (zeroPowerBehavior != desired) {
+            robot.turret.setZeroPowerBehavior(desired);
+            zeroPowerBehavior = desired;
+        }
+        robot.turret.setPower(power);
     }
 
     private static double moveToward(double current, double target, double maxChange) {
@@ -417,7 +445,6 @@ public final class Turret {
         fieldPredictionActive = false;
         profileInitialized = false;
         profileVelocityDegreesPerSecond = 0.0;
-        lastPowerRequest = 0.0;
-        robot.turret.setPower(lastPowerRequest);
+        applyPowerRequest(0.0);
     }
 }
