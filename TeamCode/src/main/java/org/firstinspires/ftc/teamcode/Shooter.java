@@ -29,8 +29,8 @@ public final class Shooter {
     }
 
     /**
-     * Selects a latched open-loop power, starts or keeps the launcher spinning, and opens the gate.
-     * The gate stays open until a feed request, a manual gate-close, or shutDown().
+     * Selects a latched open-loop power and starts or keeps the launcher spinning. It never moves
+     * the gate: whatever position the gate had before the call, it keeps afterward.
      */
     public void selectPower(double power, double nowSeconds) {
         double nextPower = clamp(power, 0.0, 1.0);
@@ -40,10 +40,15 @@ public final class Shooter {
             spinning = true;
             spinStartedSeconds = nowSeconds;
             spinupElapsedSeconds = 0.0;
-            feed.cancel();
+            if (!feed.isIdle()) {
+                // Cancelling a feed would otherwise snap the gate to the manual state. Freeze it
+                // where it is right now instead, so the power change does not move the gate.
+                boolean gateWasOpen = gateOpen();
+                feed.cancel();
+                initialGateOpen = false;
+                manualGateOpen = gateWasOpen;
+            }
         }
-        initialGateOpen = false;
-        manualGateOpen = true;
         velocityControl = false;
     }
 

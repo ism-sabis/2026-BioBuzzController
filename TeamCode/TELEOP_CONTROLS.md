@@ -66,14 +66,14 @@ intake/ramp/Flower D-pad actions are ignored while it is active. Turret bumpers 
 | Right stick Y | Adjust hood position: push up to raise, pull down to lower. The command is clamped to the configured servo limits. |
 | D-pad right | Open the gate manually |
 | D-pad left | Close the gate manually |
-| D-pad up | Set launcher power to 1.0, start/keep it spinning, and open the gate |
-| D-pad down | Set launcher power to 0.8, start/keep it spinning, and open the gate |
+| D-pad up | Set launcher power to 1.0 and start/keep it spinning (gate is not moved) |
+| D-pad down | Set launcher power to 0.8 and start/keep it spinning (gate is not moved) |
 | Left bumper (LB) | Manually turn the turret left |
 | Right bumper (RB) | Manually turn the turret right |
 | Back | Cancel feeding, stop launcher/intake, close the gate, and stop manual slide/turret power |
 
-Manual gate control does not run the intake. Selecting launcher power spins the launcher and opens the gate
-(it stays open until a feed, D-pad left, or Back); it does not start a feed or run the intake. If a D-pad up/down power command and a left/right gate command are
+Manual gate control does not run the intake. Selecting launcher power spins the launcher and never moves
+the gate: it stays open or closed exactly as it was. It does not start a feed or run the intake. If a D-pad up/down power command and a left/right gate command are
 pressed together, the power command takes priority. If D-pad left and right are both pressed for the
 gate, left/close wins. Changing launcher power cancels any queued feed.
 

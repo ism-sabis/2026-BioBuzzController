@@ -10,7 +10,7 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 @TeleOp(name = "BioBuzz TeleOp", group = "BioBuzz")
 public class BioBuzzTeleOp extends LinearOpMode {
     /** Shown on the Driver Station so you can tell which build is installed. Bump it when pushing. */
-    private static final String CODE_VERSION = "Dec 4 17:31 - gate debounce + version line";
+    private static final String CODE_VERSION = "Dec 4 17:40 - power select leaves gate alone";
     private static final double GAMEPAD_2_LAYER_TRIGGER_THRESHOLD = 0.5;
     private static final double LAUNCHER_FULL_POWER = 1.0;
     private static final double LAUNCHER_REDUCED_POWER = 0.8;
