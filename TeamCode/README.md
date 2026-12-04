@@ -37,33 +37,9 @@ USB facing up.
 The small badge beside an OpMode name in the Driver Station indicates which programming tool
 created it. `OBJ` means OnBot Java; it does not change what the OpMode does.
 
-Gamepad 1 left stick drives and strafes; right stick X turns. TeleOp starts robot centric. Hold `RB`
-for slow mode (`DRIVE_SLOW_SCALE`, currently 40%); hold `LB` for super slow mode at half that scale
-(currently 20%). `LB` takes priority if both bumpers are held. `Y` toggles field/robot centric drive,
-and `Back` resets field-centric heading. Gamepad 1 triggers are unused. During init, D-pad left/right
-selects Red/Blue and `X` re-zeros slide and turret. `Start` bypasses Flower's time lock if enabled;
-Flower is currently unlocked throughout TeleOp.
-
-Gamepad 2 has two layers, selected by holding `LT` (left trigger; threshold 50%). With LT released,
-`A`/`B`/`X`/`Y` feed 1/2/3/4 balls at the selected launcher power (default 1.0). The launcher uses
-open-loop power; a feed waits for `FEED_SPINUP_SECONDS`, then opens the gate and runs the intake for
-each timed pulse. `D-pad up/down` runs the intake inward/reverse while held; `D-pad right` toggles
-Flower and `D-pad left` toggles the ramp. `LB` turns the turret counterclockwise and `RB` clockwise, up to
-`TURRET_MANUAL_MAX_POWER`; the existing turret software limits still apply. Holding both bumpers
-stops manual turret motion.
-
-With LT held, the left stick Y moves the slide and right stick Y adjusts the hood within its
-`HOOD_MIN_POSITION` to `HOOD_MAX_POSITION` servo range. D-pad right/left opens/closes the gate;
-D-pad up selects launcher power 1.0 and D-pad down selects 0.8. Selecting a power starts the launcher
-and keeps it running until Gamepad 2 `Back`; the selected preset is retained for subsequent feeds.
-Turret bumper controls remain available in this layer. The right trigger is unused. Holding `Back` in
-either layer cancels feeding, closes the gate, stops the intake and launcher, and blocks other
-Gamepad 2 actions. Manual intake, slide, hood, turret, gate, Flower, or ramp commands cancel a
-queued feed. Gamepad 2 `Start` suppresses A/B/X/Y feed requests while held.
-
-Flower activation is currently unlocked throughout TeleOp. Set
-`RobotConfig.FLOWER_LOCKOUT_ENABLED` true to require the final 60 seconds of a 120-second TeleOp;
-holding Gamepad 1 `Start` bypasses that lock. Ramp movement is independent of Flower mode.
+See [TELEOP_CONTROLS.md](TELEOP_CONTROLS.md) for the complete Gamepad 1 and Gamepad 2 mapping,
+including INIT actions, the Gamepad 2 trigger layer, and control priorities/cancel behavior. It is
+the standalone quick reference for the current `BioBuzz TeleOp` implementation.
 
 When the Limelight 3A is configured, the turret starts by aiming at the alliance's scoring HIVE
 tags. Field-pose aiming is enabled with the accepted forward/strafe scales, a 72-inch start-to-

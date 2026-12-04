@@ -1,0 +1,96 @@
+# BioBuzz TeleOp controls
+
+This is the quick reference for the current `BioBuzz TeleOp` implementation. Gamepad 1 drives the
+robot. Gamepad 2 controls the mechanisms. Gamepad 2 has two layers selected by its left trigger.
+
+## Gamepad 1
+
+### During TeleOp
+
+| Control | Action |
+| --- | --- |
+| Left stick Y | Drive forward/reverse |
+| Left stick X | Strafe left/right |
+| Right stick X | Turn |
+| Right bumper (RB) | Slow drive, 40% scale |
+| Left bumper (LB) | Super slow drive, 20% scale (half of slow mode). LB takes priority if both bumpers are held. |
+| Y | Toggle robot-centric/field-centric drive |
+| Back | Reset the IMU heading reference |
+| Start (hold) | Bypass the Flower lockout, if that lockout is enabled in `RobotConfig` |
+
+Gamepad 1 has no intake control. Its triggers and D-pad have no active TeleOp action; the D-pad
+alliance selection applies during INIT only. Face buttons other than Y have no active drive action.
+
+### During INIT
+
+| Control | Action |
+| --- | --- |
+| D-pad left | Select Red alliance |
+| D-pad right | Select Blue alliance |
+| X | Re-zero the slide and turret encoders; put both mechanisms at home first |
+
+TeleOp starts in robot-centric mode. At start, the IMU heading is reset; if you switch to
+field-centric mode with Y, the direction the robot faced at start is field-forward.
+
+## Gamepad 2 base layer
+
+The base layer is active when Gamepad 2's left trigger is at or below 50%.
+
+| Control | Action |
+| --- | --- |
+| A | Start a one-ball feed |
+| B | Start a two-ball feed |
+| X | Start a three-ball feed |
+| Y | Start a four-ball feed |
+| Left bumper (LB) | Manually turn the turret left |
+| Right bumper (RB) | Manually turn the turret right |
+| D-pad up | Run the intake inward manually |
+| D-pad down | Run the intake in reverse manually |
+| D-pad right | Toggle Flower mode |
+| D-pad left | Toggle the ramp between stow and deployed |
+| Back | Cancel feeding, stop launcher/intake, close the gate, and stop manual slide/turret power |
+
+Feed buttons use the currently selected launcher power. A feed spins up the launcher, then operates
+the gate and intake through the feed sequence. Manual intake movement cancels an active feed. Flower
+mode commands the slide and turret to their Flower targets. If the Flower lockout is enabled, hold
+Gamepad 1 Start to override it; otherwise Flower mode is available at any time.
+
+## Gamepad 2 left-trigger layer
+
+This layer activates when Gamepad 2's left trigger is **over 50%**. Base-layer face buttons and
+intake/ramp/Flower D-pad actions are ignored while it is active. Turret bumpers and Back still work.
+
+| Control | Action |
+| --- | --- |
+| Left stick Y | Move the slide: push up to extend, pull down to retract. The slide is software-limited; releasing rebases its target to the current position. |
+| Right stick Y | Adjust hood position: push up to raise, pull down to lower. The command is clamped to the configured servo limits. |
+| D-pad right | Open the gate manually |
+| D-pad left | Close the gate manually |
+| D-pad up | Set launcher power to 1.0 and start/keep it spinning |
+| D-pad down | Set launcher power to 0.8 and start/keep it spinning |
+| Left bumper (LB) | Manually turn the turret left |
+| Right bumper (RB) | Manually turn the turret right |
+| Back | Cancel feeding, stop launcher/intake, close the gate, and stop manual slide/turret power |
+
+Manual gate control does not run the intake. Selecting launcher power spins the launcher but does not
+start a feed or open the gate. If a D-pad up/down power command and a left/right gate command are
+pressed together, the power command takes priority. If D-pad left and right are both pressed for the
+gate, left/close wins. Changing launcher power cancels any queued feed.
+
+Near home, when both slide target and position are within 100 encoder ticks of zero, the slide
+position controller outputs zero and the motor uses FLOAT. Manual downward power is blocked in this
+band, while upward extension still works. At zero commanded power the motor uses FLOAT through
+lower travel; BRAKE is used only near the upper end (1500 ticks on, 1450 ticks off).
+
+## Shared behavior and priorities
+
+- Gamepad 2 Back takes priority in both layers. It shuts down the launcher/feed sequence, closes
+  the gate, stops manual slide/turret power, and rebases their targets to their current readings.
+  It does not retract the slide or stow the ramp; the hood target, ramp position, and Flower mode
+  toggle remain as set.
+- Gamepad 2 left trigger switches layers; right trigger has no TeleOp action.
+- Holding Gamepad 2 Start suppresses new A/B/X/Y feed requests so the controller can be paired.
+- Holding both Gamepad 2 turret bumpers commands zero turret power.
+- The turret remains within its configured software travel limits during manual and automatic moves.
+- On OpMode exit, motors stop and the gate closes.
+

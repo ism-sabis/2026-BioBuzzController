@@ -379,8 +379,10 @@ public class BioBuzzTeleOp extends LinearOpMode {
         telemetry.addData("Flower", "%s (%s)", flowerMode ? "ON" : "OFF",
                 flowerUnlocked() ? "unlocked" : "locked; hold Gamepad 1 Start to override");
         telemetry.addData("Match time remaining", "%.1f s", remaining);
-        telemetry.addData("Slide", "%d ticks, target %d, max %d", slide.position(),
-                slide.target(), RobotConfig.SLIDE_MAX_TICKS);
+        telemetry.addData("Slide", "%d ticks, target %d, error %+d, max %d", slide.position(),
+                slide.target(), slide.errorTicks(), RobotConfig.SLIDE_MAX_TICKS);
+        telemetry.addData("Slide output", "%+.3f power, %s%s", slide.lastPowerRequest(),
+                slide.zeroPowerBehavior(), slide.homePowerOffActive() ? " (home power-off)" : "");
         if (turret.limelightPowerActive()) {
             telemetry.addData("Turret", "%.1f deg, Limelight power %.2f, limits [%.0f, %.0f]",
                     turret.degrees(), turret.lastPowerRequest(), RobotConfig.TURRET_MIN_DEGREES,

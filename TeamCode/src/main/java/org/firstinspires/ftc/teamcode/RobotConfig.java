@@ -28,6 +28,12 @@ public final class RobotConfig {
     public static double SLIDE_MAX_POWER = 0.65;
     public static double SLIDE_MANUAL_POWER = 0.45;
     public static int SLIDE_TOLERANCE_TICKS = 8;
+    /** Within this home band, a home target coasts without position-hold corrections. */
+    public static int SLIDE_HOME_POWER_OFF_TICKS = 100;
+    /** Use FLOAT through most of travel; engage BRAKE in the top section. */
+    public static int SLIDE_BRAKE_ENGAGE_TICKS = 1500;
+    /** Hysteresis prevents brake mode chatter around the engage threshold. */
+    public static int SLIDE_BRAKE_RELEASE_TICKS = 1450;
 
     // ---- Turret ----
     /** Calibrated: the prior scale showed 64 degrees over a measured 90-degree move. */

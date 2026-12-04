@@ -221,7 +221,7 @@ Robot Configuration as `limelight`.
 | `backRight` | `DcMotorEx` | Direction reversed; `RUN_WITHOUT_ENCODER` | Mecanum drive |
 | `intake` | `DcMotorEx` | `RUN_WITHOUT_ENCODER` | Gamepad 2 layer 1 D-pad control and timed feed pulses |
 | `turret` | `DcMotorEx` | Encoder reset on first init, then `RUN_USING_ENCODER`; brakes at zero power | Aiming and Flower rotation |
-| `backboardSlide` | `DcMotorEx` | Reversed direction; encoder reset on first init, then `RUN_USING_ENCODER`; brakes at zero power | Slide position and manual motion; positive ticks mean extension |
+| `backboardSlide` | `DcMotorEx` | Reversed direction; encoder reset on first init, then `RUN_USING_ENCODER`; zero-power mode floats at home/lower travel and brakes near the top | Slide position and manual motion; positive ticks mean extension |
 | `launcher` | `DcMotorEx` | `RUN_USING_ENCODER`; zero-power behavior `FLOAT` (coasts) | Open-loop TeleOp power; velocity diagnostic in Tuning |
 | `rampLeft` | `Servo` | Reversed direction; positioned at `RAMP_LEFT_STOW` (`0.0`) during init | Left side of ramp |
 | `rampRight` | `Servo` | Positioned at `RAMP_RIGHT_STOW` (`0.0`) during init | Right side of ramp |
@@ -351,7 +351,8 @@ Turret bumper control is capped by `TURRET_MANUAL_MAX_POWER` and blocked if it w
 encoder soft limits; holding both bumpers commands zero power. Releasing the bumpers rebases automatic
 hold to the current angle. Flower uses the profiled encoder controller. Outside Flower and manual
 control, Limelight `tx` drives capped proportional motor power; Limelight takes over again after
-manual control ends. A manual slide move holds its release position.
+manual control ends. Releasing the slide stick rebases its target to the current position; the home
+power-off band overrides position hold near zero extension.
 
 ## Runtime behavior
 
@@ -383,12 +384,20 @@ power.
 
 The slide is measured in encoder ticks relative to its zero. `SLIDE_MAX_TICKS` limits every target
 and manual outward motion. Turning Flower on sets the slide target to `SLIDE_FLOWER_TICKS` and the
-turret target to `TURRET_FLOWER_DEGREES`; turning it off sets both targets to zero. A proportional
-power command drives toward the target and stops within `SLIDE_TOLERANCE_TICKS`. There is no
-position hold against gravity within that tolerance and no motion profile.
+turret target to `TURRET_FLOWER_DEGREES`; turning it off sets both targets to zero. Away from home,
+a proportional power command drives toward the target and stops within `SLIDE_TOLERANCE_TICKS`. When
+both slide position and target are within `SLIDE_HOME_POWER_OFF_TICKS` (100 ticks) of zero, the
+controller outputs zero power instead of correcting the position, and the motor coasts. A manual
+down command is also blocked in that home band; an upward command or target outside the band still
+extends the slide. The motor uses `FLOAT` through lower travel, switches to `BRAKE` at
+`SLIDE_BRAKE_ENGAGE_TICKS` (1500 ticks), and switches back below `SLIDE_BRAKE_RELEASE_TICKS`
+(1450 ticks). TeleOp telemetry reports slide position, target, error, requested power, brake mode,
+and whether home power-off is active; negative requested power means the controller is asking the
+slide to retract toward its target.
 
 Flower sets its targets once, when it is toggled. Manual adjustments made afterwards stay in place
-rather than being pulled back to the Flower positions.
+rather than being pulled back to the Flower positions. Manual slide release rebases the target to
+the release position; in the home band, the zero-power rule takes precedence over position hold.
 
 Flower activation is currently unlocked throughout TeleOp because `FLOWER_LOCKOUT_ENABLED` is
 false. If the switch is set true, Flower is also enabled while Gamepad 1 `Start` is held or when the
@@ -519,6 +528,9 @@ claim about the final robot.
 | `SLIDE_MAX_POWER` | `0.65` | Automatic slide power cap |
 | `SLIDE_MANUAL_POWER` | `0.45` | Manual slide power scale |
 | `SLIDE_TOLERANCE_TICKS` | `8` | Error below which the slide stops driving |
+| `SLIDE_HOME_POWER_OFF_TICKS` | `100` | Home band with position corrections disabled and `FLOAT` braking |
+| `SLIDE_BRAKE_ENGAGE_TICKS` | `1500` | Slide position where zero-power brake engages |
+| `SLIDE_BRAKE_RELEASE_TICKS` | `1450` | Position below which the brake returns to `FLOAT` |
 | `TURRET_TICKS_PER_REVOLUTION` | `1274.5` | Calibrated from 64 degrees indicated for a measured 90-degree turret move |
 | `TURRET_PHYSICAL_MIN_DEGREES`, `TURRET_PHYSICAL_MAX_DEGREES` | `-210`, `180` | Reported travel from home; negative is counterclockwise |
 | `TURRET_LIMIT_MARGIN_DEGREES` | `0` | No software margin inside the reported endpoints |
