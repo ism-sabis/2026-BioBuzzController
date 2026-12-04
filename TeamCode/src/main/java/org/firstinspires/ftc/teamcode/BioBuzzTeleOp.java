@@ -9,9 +9,17 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
  */
 @TeleOp(name = "BioBuzz TeleOp", group = "BioBuzz")
 public class BioBuzzTeleOp extends LinearOpMode {
+    /** Shown on the Driver Station so you can tell which build is installed. Bump it when pushing. */
+    private static final String CODE_VERSION = "Dec 4 17:31 - gate debounce + version line";
     private static final double GAMEPAD_2_LAYER_TRIGGER_THRESHOLD = 0.5;
     private static final double LAUNCHER_FULL_POWER = 1.0;
     private static final double LAUNCHER_REDUCED_POWER = 0.8;
+    /**
+     * Gate D-pad left/right is ignored for this long after D-pad up/down. Rolling a thumb off the
+     * D-pad often reports a diagonal for a moment (up+left), which used to close the gate right
+     * after a launcher power selection had opened it.
+     */
+    private static final double GATE_INPUT_LOCKOUT_AFTER_POWER_SECONDS = 0.25;
 
     private RobotHardware robot;
     private Drive drive;
@@ -35,6 +43,8 @@ public class BioBuzzTeleOp extends LinearOpMode {
     private boolean previousY;
     private boolean previousShooterPowerUp;
     private boolean previousShooterPowerDown;
+    private long lastLauncherPowerInputNanos;
+    private boolean launcherPowerInputSeen;
     private boolean slideManualActive;
     private boolean turretManualActive;
     private boolean manualMechanismInput;
@@ -75,6 +85,7 @@ public class BioBuzzTeleOp extends LinearOpMode {
                 turret.setTarget(0.0);
             }
             previousInitX = gamepad1.x;
+            telemetry.addData("Code version", CODE_VERSION);
             telemetry.addLine("Gamepad 1 D-pad left = Red, right = Blue");
             telemetry.addData("Alliance", alliance);
             telemetry.addData("Starting HIVE", "Scoring, tags %d-%d", minTagId(), maxTagId());
@@ -287,7 +298,15 @@ public class BioBuzzTeleOp extends LinearOpMode {
             boolean gateLeft = gamepad2.dpad_left;
             boolean gateRight = gamepad2.dpad_right;
             boolean launcherPowerInput = gamepad2.dpad_up || gamepad2.dpad_down;
-            if ((gateLeft || gateRight) && !launcherPowerInput) {
+            long nowNanos = System.nanoTime();
+            if (launcherPowerInput) {
+                lastLauncherPowerInputNanos = nowNanos;
+                launcherPowerInputSeen = true;
+            }
+            boolean gateLockedOut = launcherPowerInputSeen
+                    && (nowNanos - lastLauncherPowerInputNanos) / 1.0e9
+                    < GATE_INPUT_LOCKOUT_AFTER_POWER_SECONDS;
+            if ((gateLeft || gateRight) && !gateLockedOut) {
                 manualMechanismInput = true;
                 shooter.cancelFeed();
                 // D-pad left wins if both directions are reported in the same loop.
@@ -422,6 +441,7 @@ public class BioBuzzTeleOp extends LinearOpMode {
         telemetry.addData("Feed", "%s, %d balls queued", shooter.feedState(),
                 shooter.ballsRemaining());
         telemetry.addData("Loop time", "%.0f ms", loopMillis);
+        telemetry.addData("Code version", CODE_VERSION);
         telemetry.update();
     }
 }
