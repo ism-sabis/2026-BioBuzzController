@@ -415,10 +415,12 @@ accumulating position targets from camera frames; the power sign follows the cur
 convention, and the gain can be negative if the turret turns away. Encoder soft limits still block
 power that would push past either bound.
 
-Targets are kept within asymmetric software bounds. A target just past a limit is replaced by the
-same direction one full turn back when that equivalent angle fits inside the bounds; otherwise the
-target stops at the nearer bound. Power that would push farther past either bound is blocked. The
-    User-reported mechanical travel is -210 degrees counterclockwise to +180 degrees clockwise; software limits match both endpoints. Wide flip-test targets stay 60 degrees inside at -150 and +120 degrees.
+The software limits match the reported travel from -210 degrees counterclockwise to +180 degrees
+clockwise. A hold captures the encoder position and clamps any overshoot to the endpoint it crossed.
+On tag loss, pose prediction selects the equivalent bearing inside the limits closest to the current
+encoder angle. Explicit position presets just past a limit still unwind one turn when that equivalent
+fits. Power that would push farther past either limit is blocked. Wide flip-test targets stay
+60 degrees inside at -150 and +120 degrees.
 
 The Limelight is mounted on the turret and turns with it. While not in Flower mode or manual turret
 control, the OpMode inspects fiducials in the latest valid Limelight result. Only tags whose ID is

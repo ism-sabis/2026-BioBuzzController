@@ -9,6 +9,27 @@ public final class TurretMath {
         return ticks * 360.0 / ticksPerRevolution;
     }
 
+    /** Captures an absolute encoder position for holding, clamping overshoot at either stop. */
+    static double holdTarget(double encoderDegrees, double minDegrees, double maxDegrees) {
+        double lower = Math.min(minDegrees, maxDegrees);
+        double upper = Math.max(minDegrees, maxDegrees);
+        return Math.max(lower, Math.min(upper, encoderDegrees));
+    }
+
+    /** Selects the reachable equivalent of a turret-relative bearing closest to the encoder angle. */
+    static double nearestBearingTarget(double bearingDegrees, double currentDegrees,
+                                       double minDegrees, double maxDegrees) {
+        // Each equivalent is bearingDegrees + 360 * turns for an integer number of turns.
+        double minTurns = Math.ceil((Math.min(minDegrees, maxDegrees) - bearingDegrees) / 360.0);
+        double maxTurns = Math.floor((Math.max(minDegrees, maxDegrees) - bearingDegrees) / 360.0);
+        if (minTurns > maxTurns) {
+            // A narrowed travel range can exclude this bearing. Use the existing soft-limit fallback.
+            return boundTarget(bearingDegrees, minDegrees, maxDegrees);
+        }
+        double nearestTurns = Math.round((currentDegrees - bearingDegrees) / 360.0);
+        return bearingDegrees + 360.0 * Math.max(minTurns, Math.min(maxTurns, nearestTurns));
+    }
+
     /**
      * Keeps a target inside the soft limits. A target just past a limit is swapped for the same
      * direction one full turn back (for example 365 becomes 5) when that fits inside the limits,

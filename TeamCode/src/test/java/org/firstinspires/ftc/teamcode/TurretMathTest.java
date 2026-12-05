@@ -14,6 +14,31 @@ public class TurretMathTest {
     }
 
     @Test
+    public void holdAfterEncoderOvershootStaysAtTheSameEndOfTravel() {
+        double aboveUpperStop = TurretMath.ticksToDegrees(638, 1274.5);
+        double belowLowerStop = TurretMath.ticksToDegrees(-744, 1274.5);
+        assertEquals(180.0, TurretMath.holdTarget(aboveUpperStop, -210.0, 180.0), EPS);
+        assertEquals(-210.0, TurretMath.holdTarget(belowLowerStop, -210.0, 180.0), EPS);
+        assertEquals(-190.0, TurretMath.holdTarget(-190.0, -210.0, 180.0), EPS);
+    }
+
+    @Test
+    public void tagDropoutKeepsTheBearingClosestToTheEncoder() {
+        // A centered tag gives a predicted bearing of +170 at either encoder position.
+        assertEquals(-190.0, TurretMath.nearestBearingTarget(170.0, -190.0, -210.0, 180.0), EPS);
+        assertEquals(170.0, TurretMath.nearestBearingTarget(170.0, 170.0, -210.0, 180.0), EPS);
+        assertEquals(-188.0, TurretMath.nearestBearingTarget(172.0, -190.0, -210.0, 180.0), EPS);
+    }
+
+    @Test
+    public void tagDropoutRespectsTravelLimits() {
+        // At -205 the closer equivalent of +140 would be -220, beyond the lower stop.
+        assertEquals(140.0, TurretMath.nearestBearingTarget(140.0, -205.0, -210.0, 180.0), EPS);
+        // With a narrower travel range this bearing has no reachable equivalent.
+        assertEquals(90.0, TurretMath.nearestBearingTarget(100.0, 80.0, -90.0, 90.0), EPS);
+    }
+
+    @Test
     public void targetInsideTheLimitsIsUnchanged() {
         assertEquals(120.0, TurretMath.boundTarget(120.0, 360.0), EPS);
         assertEquals(-360.0, TurretMath.boundTarget(-360.0, 360.0), EPS);
