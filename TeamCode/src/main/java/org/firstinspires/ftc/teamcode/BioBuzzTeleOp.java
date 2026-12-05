@@ -394,6 +394,7 @@ public class BioBuzzTeleOp extends LinearOpMode {
 
     private void updateTelemetry() {
         double remaining = Math.max(0.0, RobotConfig.TELEOP_DURATION_SECONDS - getRuntime());
+        telemetry.addData("Launcher RPM", "%.0f", shooter.rpm());
         telemetry.addData("Alliance / drive", "%s / %s-centric", alliance,
                 drive.isFieldCentric() ? "field" : "robot");
         telemetry.addData("Flower", "%s (%s)", flowerMode ? "ON" : "OFF",

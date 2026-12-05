@@ -150,7 +150,7 @@ public final class RobotConfig {
     /** Servo target for the hood: 0 is fully down and 1 is fully up. */
     public static double HOOD_POSITION = 1.0;
     /** Hood position change per control loop at full stick in TeleOp and Tuning. */
-    public static final double HOOD_MANUAL_RATE_PER_LOOP = 0.006;
+    public static final double HOOD_MANUAL_RATE_PER_LOOP = 0.012;
 
     public static double clampHoodPosition(double position) {
         return Math.max(HOOD_MIN_POSITION, Math.min(HOOD_MAX_POSITION, position));

@@ -344,8 +344,9 @@ There is no RPM readiness check in TeleOp. Changing power cancels any queued fee
 spin-up timer. A/B/X/Y feeds only work in Layer 1. Manual intake, slide, hood, turret, gate, Flower,
 or ramp commands cancel the current feed sequence but leave the launcher spinning. Gamepad 2 Back
 cancels the sequence, closes the gate, and stops both intake and launcher; the last selected power
-preset remains latched for later feeds. The launcher RPM controls in `BioBuzz Tuning` remain separate
-from this TeleOp power control.
+preset remains latched for later feeds. TeleOp displays measured launcher RPM at the top of the
+Driver Station telemetry; it does not gate feeds. The launcher RPM controls in `BioBuzz Tuning`
+remain separate from this TeleOp power control.
 
 Turret bumper control is capped by `TURRET_MANUAL_MAX_POWER` and blocked if it would push beyond the
 encoder soft limits; holding both bumpers commands zero power. Releasing the bumpers rebases automatic
@@ -571,7 +572,7 @@ claim about the final robot.
 | `GATE_CLOSED`, `GATE_OPEN` | `0.11`, `0.38` | Measured gate endpoints |
 | `HOOD_MIN_POSITION`, `HOOD_MAX_POSITION` | `0.0`, `1.0` | Current hood servo soft limits; narrow after checking linkage travel |
 | `HOOD_POSITION` | `1.0` | Hood startup target (maximum up) |
-| `HOOD_MANUAL_RATE_PER_LOOP` | `0.006` | Full-stick hood target change per loop in TeleOp and Tuning; 3x the previous rate |
+| `HOOD_MANUAL_RATE_PER_LOOP` | `0.012` | Full-stick hood target change per loop in TeleOp and Tuning; twice the preceding rate |
 | `LAUNCHER_TICKS_PER_REVOLUTION` | `28` | Launcher encoder ticks per bare motor-shaft revolution |
 | `LAUNCHER_GEAR_RATIO` | `1.0` | Launcher gearbox ratio; `1.0` = RPM values are motor-shaft RPM |
 | `LAUNCHER_TARGET_RPM` | `6000` | Robot Tuning velocity-mode diagnostic target; not used by TeleOp |
