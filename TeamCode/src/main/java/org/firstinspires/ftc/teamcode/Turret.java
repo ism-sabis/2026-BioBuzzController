@@ -44,7 +44,11 @@ public final class Turret {
 
     public Turret(RobotHardware robot) {
         this.robot = robot;
-        targetDegrees = TurretMath.boundTarget(degrees(), RobotConfig.TURRET_MIN_DEGREES,
+        setHoldTarget(degrees());
+    }
+
+    private void setHoldTarget(double encoderDegrees) {
+        targetDegrees = TurretMath.holdTarget(encoderDegrees, RobotConfig.TURRET_MIN_DEGREES,
                 RobotConfig.TURRET_MAX_DEGREES);
     }
 
@@ -212,7 +216,7 @@ public final class Turret {
                 if (limelightPowerActive) profileInitialized = false;
                 limelightPowerActive = false;
                 fieldPredictionActive = true;
-                targetDegrees = TurretMath.boundTarget(predictedTarget,
+                targetDegrees = TurretMath.nearestBearingTarget(predictedTarget, degrees(),
                         RobotConfig.TURRET_MIN_DEGREES, RobotConfig.TURRET_MAX_DEGREES);
                 lastPowerRequest = 0.0;
                 limelightStatus = reason + "; predicting tag " + fieldTargetId + " from pose";
@@ -297,8 +301,7 @@ public final class Turret {
         limelightPowerActive = false;
         fieldPredictionActive = false;
         double current = degrees();
-        targetDegrees = TurretMath.boundTarget(current, RobotConfig.TURRET_MIN_DEGREES,
-                RobotConfig.TURRET_MAX_DEGREES);
+        setHoldTarget(current);
         profilePositionDegrees = current;
         profileVelocityDegreesPerSecond = 0.0;
         profileInitialized = false;
@@ -313,8 +316,7 @@ public final class Turret {
         fieldPredictionActive = false;
         profileInitialized = false;
         double current = degrees();
-        targetDegrees = TurretMath.boundTarget(current, RobotConfig.TURRET_MIN_DEGREES,
-                RobotConfig.TURRET_MAX_DEGREES);
+        setHoldTarget(current);
         double powerCap = clamp(RobotConfig.TURRET_MANUAL_MAX_POWER, 0.0, 1.0);
         double power = clamp(stick, -1.0, 1.0) * powerCap;
         applyPowerRequest(TurretMath.limitPower(power, current, RobotConfig.TURRET_MIN_DEGREES,
@@ -328,8 +330,7 @@ public final class Turret {
         limelightPowerActive = false;
         fieldPredictionActive = false;
         double current = degrees();
-        targetDegrees = TurretMath.boundTarget(current, RobotConfig.TURRET_MIN_DEGREES,
-                RobotConfig.TURRET_MAX_DEGREES);
+        setHoldTarget(current);
         profilePositionDegrees = current;
         profileVelocityDegreesPerSecond = 0.0;
         profileInitialized = false;
