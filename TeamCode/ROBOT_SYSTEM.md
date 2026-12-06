@@ -17,7 +17,7 @@ called *starting estimates* below must be measured before relying on them near a
 | Backboard slide | A linear mechanism named `backboardSlide` | Encoder-referenced extension with a software travel cap |
 | Turret | A rotating aiming mechanism | Direct manual and Limelight power; profiled encoder position for Flower targets |
 | Launcher | Ball launching motor | Latched open-loop power presets in TeleOp; velocity mode remains in Tuning |
-| Intake and gate | Ball transfer into the launcher | Timed spin-up and feed pulses; manual gate control in the second Gamepad 2 layer |
+| Intake and gate | Ball transfer into the launcher | Timed feed pulses or hold-to-feed; manual gate control in the second Gamepad 2 layer |
 | Ramp | Two mirrored positional servos | Zero stow targets; paired level targets represent 75 degrees at the 48T gears |
 | Hood | One servo | TeleOp and Tuning jog within the 0-to-1 software range |
 | Odometry | Left and right pods configured as digital devices | Inputs are mapped; pod encoder counts are not decoded yet |
@@ -326,7 +326,8 @@ clears the saved choice.
 | Input | Behavior |
 | --- | --- |
 | Hold `LT` | Select Layer 2 (trigger threshold 50%); release for Layer 1 |
-| Layer 1: `A` / `B` / `X` / `Y` | Feed 1 / 2 / 3 / 4 balls at the selected launcher power |
+| Layer 1: `A` / `B` / `X` | Feed 1 / 2 / 3 balls at the selected launcher power |
+| Layer 1: hold `Y` | Run launcher and intake with gate open; release to stop both and close gate |
 | Layer 1: D-pad up/down | Run intake inward/reverse while held |
 | Layer 1: D-pad right/left | Toggle Flower / toggle ramp |
 | `LB` / `RB` in either layer | Manually turn turret counterclockwise / clockwise |
@@ -334,17 +335,20 @@ clears the saved choice.
 | Layer 2: right stick Y | Adjust the hood servo within its software range |
 | Layer 2: D-pad right/left | Open/close the gate (no RPM interlock) |
 | Layer 2: D-pad up/down | Select launcher power 1.0 / 0.8 and start or adjust spinning |
-| `Back` in either layer | Cancel feed, close gate, stop intake and launcher, and block other Gamepad 2 actions |
+| `Back` in either layer | Cancel feed, leave gate in place, stop intake and launcher, and block other Gamepad 2 actions |
 | `Start` | Suppress A/B/X/Y feed requests while held |
 | Right trigger | Unused |
 
-The launcher uses open-loop power in TeleOp. Selecting power or requesting a feed starts the launcher;
-feeding waits for `FEED_SPINUP_SECONDS`, then opens the gate and runs the intake for each pulse.
-There is no RPM readiness check in TeleOp. Changing power cancels any queued feed and restarts the
-spin-up timer. A/B/X/Y feeds only work in Layer 1. Manual intake, slide, hood, turret, gate, Flower,
-or ramp commands cancel the current feed sequence but leave the launcher spinning. Gamepad 2 Back
-cancels the sequence, closes the gate, and stops both intake and launcher; the last selected power
-preset remains latched for later feeds. TeleOp displays measured launcher RPM at the top of the
+The launcher uses open-loop power in TeleOp. Selecting power or requesting a timed feed starts the
+launcher; A/B/X feeding waits for `FEED_SPINUP_SECONDS`, then opens the gate and runs the intake
+for each pulse. Y instead runs the launcher, gate, and intake immediately until released; entering
+Layer 2 or holding Start also stops Y feeding and closes the gate. There is no RPM readiness check
+in TeleOp. Changing power cancels any queued timed feed and restarts the spin-up timer. A/B/X/Y
+work in Layer 1. Manual intake, slide, hood, turret, gate, Flower, or ramp commands cancel a timed
+feed sequence but leave the launcher spinning. While Y is held, it takes priority over manual intake.
+Gamepad 2 Back cancels feeding, leaves the gate where it is, and stops intake and launcher. If it
+interrupts Y, release Y before starting continuous feeding again. The last selected power preset
+remains latched for later feeds. TeleOp displays measured launcher RPM at the top of the
 Driver Station telemetry; it does not gate feeds. The launcher RPM controls in `BioBuzz Tuning`
 remain separate from this TeleOp power control.
 
@@ -487,8 +491,9 @@ returns the gate to the closed target. No gate position sensor is mapped.
 
 TeleOp uses open-loop launcher power. Gamepad 2 layer 2 D-pad up/down selects `1.0`/`0.8` and
 starts the launcher; the last selected preset stays latched for later feeds. Back stops the launcher
-without clearing the selected preset. A/B/X/Y starts a feed sequence at
-the selected power. The launcher coasts when switched off because its zero-power behavior is
+without clearing the selected preset. A/B/X start a timed feed sequence at the selected power;
+holding Y feeds continuously at that power with no spin-up delay. The launcher coasts when switched
+off because its zero-power behavior is
 `FLOAT`. If a feed button starts the launcher from off, the feed sequence waits
 `FEED_SPINUP_SECONDS`; if it has already spun for that long, feeding starts immediately. Changing
 power cancels any queued feed and restarts the spin-up timer.
@@ -502,8 +507,9 @@ power cancels any queued feed and restarts the spin-up timer.
 
 The full open pulse runs and counts as one ball. The next ball follows the configured gap without
 checking RPM recovery. Manual intake, slide, hood, turret, gate, Flower, or ramp inputs cancel the
-remaining feed sequence but leave the launcher spinning. Gamepad 2 Back cancels, closes the gate,
-stops the intake, and cuts launcher power.
+remaining timed feed sequence but leave the launcher spinning. Releasing Y stops continuous feeding
+and closes the gate. Gamepad 2 Back cancels feeding, leaves the gate in place, stops the intake, and
+cuts launcher power.
 
 `BioBuzz Tuning` remains a separate velocity-control diagnostic: it uses `setVelocity` at
 `LAUNCHER_TARGET_RPM` and displays measured RPM. RPM is estimated as `abs(getVelocity()) * 60 /

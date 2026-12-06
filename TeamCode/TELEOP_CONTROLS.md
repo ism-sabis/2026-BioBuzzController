@@ -41,19 +41,21 @@ The base layer is active when Gamepad 2's left trigger is at or below 50%.
 | A | Start a one-ball feed |
 | B | Start a two-ball feed |
 | X | Start a three-ball feed |
-| Y | Start a four-ball feed |
+| Y (hold) | Run the launcher and intake with the gate open; release to stop both and close the gate |
 | Left bumper (LB) | Manually turn the turret left |
 | Right bumper (RB) | Manually turn the turret right |
 | D-pad up | Run the intake inward manually |
 | D-pad down | Run the intake in reverse manually |
 | D-pad right | Toggle Flower mode |
 | D-pad left | Toggle the ramp between stow and deployed |
-| Back | Cancel feeding, stop launcher/intake, close the gate, and stop manual slide/turret power |
+| Back | Cancel feeding, stop launcher/intake, leave the gate where it is, and stop manual slide/turret power |
 
-Feed buttons use the currently selected launcher power. A feed spins up the launcher, then operates
-the gate and intake through the feed sequence. Manual intake movement cancels an active feed. Flower
-mode commands the slide and turret to their Flower targets. If the Flower lockout is enabled, hold
-Gamepad 1 Start to override it; otherwise Flower mode is available at any time.
+A/B/X use the currently selected launcher power. A timed feed spins up the launcher, then operates
+the gate and intake through the feed sequence. Manual intake movement cancels an active timed feed.
+Y immediately runs all three at the selected launcher power, without waiting for spin-up. Manual
+intake commands do not override Y while it is held. Flower mode commands the slide and turret to
+their Flower targets. If the Flower lockout is enabled, hold Gamepad 1 Start to override it;
+otherwise Flower mode is available at any time.
 
 ## Gamepad 2 left-trigger layer
 
@@ -70,7 +72,7 @@ intake/ramp/Flower D-pad actions are ignored while it is active. Turret bumpers 
 | D-pad down | Set launcher power to 0.8 and start/keep it spinning (gate is not moved) |
 | Left bumper (LB) | Manually turn the turret left |
 | Right bumper (RB) | Manually turn the turret right |
-| Back | Cancel feeding, stop launcher/intake, close the gate, and stop manual slide/turret power |
+| Back | Cancel feeding, stop launcher/intake, leave the gate where it is, and stop manual slide/turret power |
 
 Manual gate control does not run the intake. Selecting launcher power spins the launcher and never moves
 the gate: it stays open or closed exactly as it was. It does not start a feed or run the intake. If a D-pad up/down power command and a left/right gate command are
@@ -84,12 +86,14 @@ lower travel; BRAKE is used only near the upper end (1500 ticks on, 1450 ticks o
 
 ## Shared behavior and priorities
 
-- Gamepad 2 Back takes priority in both layers. It shuts down the launcher/feed sequence, closes
-  the gate, stops manual slide/turret power, and rebases their targets to their current readings.
-  It does not retract the slide or stow the ramp; the hood target, ramp position, and Flower mode
-  toggle remain as set.
+- Gamepad 2 Back takes priority in both layers. It shuts down the launcher/feed sequence, leaves
+  the gate in its current position, stops manual slide/turret power, and rebases their targets to
+  their current readings. It does not retract the slide or stow the ramp; the hood target, ramp
+  position, and Flower mode toggle remain as set. If Back interrupts Y, release Y before starting
+  continuous feeding again.
 - Gamepad 2 left trigger switches layers; right trigger has no TeleOp action.
-- Holding Gamepad 2 Start suppresses new A/B/X/Y feed requests so the controller can be paired.
+- Switching to the left-trigger layer or holding Start ends continuous feeding and closes the gate.
+- Holding Gamepad 2 Start suppresses A/B/X/Y feed requests so the controller can be paired.
 - Holding both Gamepad 2 turret bumpers commands zero turret power.
 - The turret remains within its configured software travel limits during manual and automatic moves.
 - On OpMode exit, motors stop and the gate closes.

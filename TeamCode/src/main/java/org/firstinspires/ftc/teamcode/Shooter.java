@@ -6,6 +6,7 @@ public final class Shooter {
     private final FeedSequencer feed = new FeedSequencer();
     private boolean spinning;
     private boolean velocityControl;
+    private boolean continuousFeeding;
     private boolean initialGateOpen = true;
     private boolean manualGateOpen;
     private double selectedPower = 1.0;
@@ -18,6 +19,7 @@ public final class Shooter {
 
     /** Starts the selected power and queues one pulse per requested ball. */
     public void startFeed(int balls, double nowSeconds) {
+        continuousFeeding = false;
         if (!spinning || Double.isNaN(spinStartedSeconds)) {
             spinning = true;
             spinStartedSeconds = nowSeconds;
@@ -26,6 +28,31 @@ public final class Shooter {
         initialGateOpen = false;
         manualGateOpen = false;
         feed.start(balls);
+    }
+
+    /** Runs the launcher, gate and intake continuously without a spin-up delay. */
+    public void startContinuousFeed(double nowSeconds) {
+        if (continuousFeeding) return;
+        feed.cancel();
+        if (!spinning || Double.isNaN(spinStartedSeconds)) {
+            spinning = true;
+            spinStartedSeconds = nowSeconds;
+        }
+        velocityControl = false;
+        initialGateOpen = false;
+        manualGateOpen = false;
+        continuousFeeding = true;
+    }
+
+    /** Stops continuous feeding and closes the gate. */
+    public void stopContinuousFeed() {
+        if (!continuousFeeding) return;
+        shutDown();
+        manualGateOpen = false;
+    }
+
+    public boolean isContinuousFeeding() {
+        return continuousFeeding;
     }
 
     /**
@@ -57,11 +84,13 @@ public final class Shooter {
         feed.cancel();
     }
 
-    /** Cancels feeding, closes the gate and cuts launcher power. */
+    /** Cancels feeding and cuts launcher power without moving the gate. */
     public void shutDown() {
+        boolean gateWasOpen = gateOpen();
         feed.cancel();
+        continuousFeeding = false;
         initialGateOpen = false;
-        manualGateOpen = false;
+        manualGateOpen = gateWasOpen;
         spinning = false;
         velocityControl = false;
         spinStartedSeconds = Double.NaN;
@@ -100,7 +129,8 @@ public final class Shooter {
     }
 
     public boolean gateOpen() {
-        return initialGateOpen || feed.gateOpen() || (feed.isIdle() && manualGateOpen);
+        return initialGateOpen || continuousFeeding || feed.gateOpen()
+                || (feed.isIdle() && manualGateOpen);
     }
 
     /** Measured motor RPM, retained for the separate Robot Tuning OpMode's diagnostics. */
@@ -144,7 +174,7 @@ public final class Shooter {
                 RobotConfig.FEED_GAP_SECONDS);
         robot.launcherGate.setPosition(Ramp.clamp01(gateOpen()
                 ? RobotConfig.GATE_OPEN : RobotConfig.GATE_CLOSED));
-        robot.intake.setPower(feed.gateOpen() ? RobotConfig.INTAKE_POWER : 0.0);
+        robot.intake.setPower(continuousFeeding || feed.gateOpen() ? RobotConfig.INTAKE_POWER : 0.0);
     }
 
     private static double ticksPerOutputRevolution() {

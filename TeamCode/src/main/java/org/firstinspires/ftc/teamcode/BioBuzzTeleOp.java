@@ -40,7 +40,7 @@ public class BioBuzzTeleOp extends LinearOpMode {
     private boolean previousA;
     private boolean previousB;
     private boolean previousX;
-    private boolean previousY;
+    private boolean continuousFeedBlockedUntilYRelease;
     private boolean previousShooterPowerUp;
     private boolean previousShooterPowerDown;
     private long lastLauncherPowerInputNanos;
@@ -122,6 +122,7 @@ public class BioBuzzTeleOp extends LinearOpMode {
 
             updateDrive();
             manualMechanismInput = false;
+            prepareContinuousFeed();
             updateModeButtons();
             updateMechanisms();
             updateIntake();
@@ -334,6 +335,17 @@ public class BioBuzzTeleOp extends LinearOpMode {
         }
     }
 
+    /** End a Y hold before processing other mechanism inputs so they can take control afterward. */
+    private void prepareContinuousFeed() {
+        if (!gamepad2.y) continuousFeedBlockedUntilYRelease = false;
+        if (gamepad2.back) {
+            if (gamepad2.y) continuousFeedBlockedUntilYRelease = true;
+        } else if (shooter.isContinuousFeeding()
+                && (!gamepad2.y || isGamepad2LayerTwo() || gamepad2.start)) {
+            shooter.stopContinuousFeed();
+        }
+    }
+
     private void updateShooter(double nowSeconds) {
         if (gamepad2.back) {
             shooter.shutDown();
@@ -344,6 +356,8 @@ public class BioBuzzTeleOp extends LinearOpMode {
                     && !previousShooterPowerDown) {
                 shooter.selectPower(LAUNCHER_REDUCED_POWER, nowSeconds);
             }
+        } else if (gamepad2.y && !gamepad2.start && !continuousFeedBlockedUntilYRelease) {
+            shooter.startContinuousFeed(nowSeconds);
         } else if (manualMechanismInput || manualIntakeRequest != 0.0) {
             shooter.cancelFeed();
         } else if (!gamepad2.start) {
@@ -351,12 +365,10 @@ public class BioBuzzTeleOp extends LinearOpMode {
             if (gamepad2.a && !previousA) shooter.startFeed(1, nowSeconds);
             if (gamepad2.b && !previousB) shooter.startFeed(2, nowSeconds);
             if (gamepad2.x && !previousX) shooter.startFeed(3, nowSeconds);
-            if (gamepad2.y && !previousY) shooter.startFeed(4, nowSeconds);
         }
         previousA = gamepad2.a;
         previousB = gamepad2.b;
         previousX = gamepad2.x;
-        previousY = gamepad2.y;
         previousShooterPowerUp = gamepad2.dpad_up;
         previousShooterPowerDown = gamepad2.dpad_down;
         shooter.update(nowSeconds);
@@ -376,6 +388,10 @@ public class BioBuzzTeleOp extends LinearOpMode {
     }
 
     private void applyManualIntake() {
+        if (shooter.isContinuousFeeding()) {
+            intakeStatus = "continuous feed";
+            return;
+        }
         if (manualIntakeRequest == 0.0) {
             intakeStatus = gamepad2.back ? "stopped by Back" : "feed controlled";
             return;
@@ -440,8 +456,12 @@ public class BioBuzzTeleOp extends LinearOpMode {
         telemetry.addData("Hood", "%.3f [%.1f, %.1f]", hoodPosition,
                 RobotConfig.HOOD_MIN_POSITION, RobotConfig.HOOD_MAX_POSITION);
         telemetry.addData("Intake", intakeStatus);
-        telemetry.addData("Feed", "%s, %d balls queued", shooter.feedState(),
-                shooter.ballsRemaining());
+        if (shooter.isContinuousFeeding()) {
+            telemetry.addData("Feed", "continuous (Y held)");
+        } else {
+            telemetry.addData("Feed", "%s, %d balls queued", shooter.feedState(),
+                    shooter.ballsRemaining());
+        }
         telemetry.addData("Loop time", "%.0f ms", loopMillis);
         telemetry.addData("Code version", CODE_VERSION);
         telemetry.update();
