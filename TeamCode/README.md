@@ -11,7 +11,8 @@ making rule-dependent robot changes.
 
 ## Hardware names
 
-Create these exact names in the Robot Configuration: `frontLeft`, `frontRight`, `backLeft`,
+The existing TeleOp and Tuning OpModes require these exact names in the Robot Configuration:
+`frontLeft`, `frontRight`, `backLeft`,
 `backRight`, `intake`, `turret`, `backboardSlide`, `launcher`, `rampLeft`, `rampRight`,
 `launcherGate`, `hood`, `odometryLeft`, `odometryRight`, and `imu`. The eight motors are mapped as
 `DcMotorEx`; the ramp, gate, and hood are positional `Servo` devices. The odometry names are mapped
@@ -25,6 +26,22 @@ See [ROBOT_SYSTEM.md](ROBOT_SYSTEM.md#recorded-hub-port-layout) for the stored h
 device-name layout. The optional odometry reader still expects pod encoders connected through motor
 encoder ports, configured in
 `RobotConfig.FORWARD_POD_MOTOR_NAME` / `STRAFE_POD_MOTOR_NAME`.
+
+### Axon turret calibration bring-up
+
+For `Turret Feedback Calibration`, configure Control Hub servo port 3 as a **CR Servo** named
+`turretServo`, and Control Hub analog input 0 as `turretAngle`. This OpMode maps only those two
+devices, so it can read the Axon feedback without initializing the old motor-based turret code.
+
+Hold Gamepad 1 `LB` for a negative jog or `RB` for a positive jog; releasing both stops the Axon.
+The jog power starts at 0.10 and can be adjusted from 0.05 to 0.20 with D-pad up/down. D-pad
+left/right sets the known-angle label (1 degree per tap, or 10 degrees while holding `Y`). Press
+`X` while stopped to set the current position as zero, `A` to save a voltage sample at the current
+angle label, and `B` to clear saved samples. The mode reports raw voltage and does not apply angle
+conversion or automatic travel limits.
+
+The existing TeleOp and Tuning OpModes still expect the old `turret` motor and `launcher` motor
+names. They remain unchanged until the later hardware-map update.
 
 The controller assumes the slide is fully retracted and turret is at its known home angle the
 first time an OpMode initializes after the app starts, and zeroes both encoders then. Later OpModes
@@ -51,6 +68,14 @@ relying on dropout prediction. Set the Red and Blue pipeline indexes to match th
 configuration.
 
 ## Build and deploy with ADB
+
+From the repository root, run `.\deploy.ps1` to build the APK, find the Control Hub, install it,
+and relaunch Robot Controller. The script checks the device model before installing, uses a
+temporary Driver Hub USB relay when the computer cannot reach the Control Hub directly, and asks you
+to stop the active OpMode before installation. Use `-ControlHubAddress host:port` if the Control
+Hub's ADB address differs from the default `192.168.43.1:5555`; use `-DriverHubSerial` if multiple
+Driver Hubs are connected. `-SkipBuild` installs an existing APK, and `-SkipLaunch` leaves Robot
+Controller closed after installation.
 
 This project deploys the Android Studio Robot Controller APK to the Control Hub. Stop the active
 OpMode first. In PowerShell at the repository root, build and install the debug APK:
