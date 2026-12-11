@@ -12,6 +12,7 @@ public class BioBuzzTeleOp extends LinearOpMode {
     /** Shown on the Driver Station so you can tell which build is installed. Bump it when pushing. */
     private static final String CODE_VERSION = "Dec 4 17:40 - power select leaves gate alone";
     private static final double GAMEPAD_2_LAYER_TRIGGER_THRESHOLD = 0.5;
+    private static final double GAMEPAD_1_INTAKE_TRIGGER_THRESHOLD = 0.5;
     private static final double LAUNCHER_FULL_POWER = 1.0;
     private static final double LAUNCHER_REDUCED_POWER = 0.8;
     /**
@@ -374,17 +375,42 @@ public class BioBuzzTeleOp extends LinearOpMode {
         shooter.update(nowSeconds);
     }
 
-    /** Intake controls are active only in Gamepad 2's base layer. */
+    /** Gamepad 2 intake/feed inputs take priority over Gamepad 1's manual intake triggers. */
     private void updateIntake() {
         manualIntakeRequest = 0.0;
-        if (!gamepad2.back && !isGamepad2LayerTwo()) {
-            if (gamepad2.dpad_up && !gamepad2.dpad_down) manualIntakeRequest = 1.0;
-            else if (gamepad2.dpad_down && !gamepad2.dpad_up) manualIntakeRequest = -1.0;
+        boolean gamepad1Intake = gamepad1.right_trigger > GAMEPAD_1_INTAKE_TRIGGER_THRESHOLD;
+        boolean gamepad1Outtake = gamepad1.left_trigger > GAMEPAD_1_INTAKE_TRIGGER_THRESHOLD;
+        boolean gamepad2ManualIntake = !isGamepad2LayerTwo()
+                && (gamepad2.dpad_up || gamepad2.dpad_down);
+        if (!gamepad2.back) {
+            if (gamepad2ManualIntake) {
+                // Gamepad 2 has priority when both drivers request manual intake.
+                if (gamepad2.dpad_up && !gamepad2.dpad_down) manualIntakeRequest = 1.0;
+                else if (gamepad2.dpad_down && !gamepad2.dpad_up) manualIntakeRequest = -1.0;
+            } else if (!isGamepad2FeedActiveOrRequested()
+                    && (gamepad1Intake || gamepad1Outtake)) {
+                // Gamepad 1 manual intake yields while Gamepad 2 is feeding or requesting feed.
+                // Both triggers together cancel each other out rather than choosing a direction.
+                if (gamepad1Intake != gamepad1Outtake) {
+                    manualIntakeRequest = gamepad1Intake ? 1.0 : -1.0;
+                }
+            }
         }
         if (manualIntakeRequest != 0.0) {
             manualMechanismInput = true;
             shooter.cancelFeed();
         }
+    }
+
+    private boolean isGamepad2FeedActiveOrRequested() {
+        if (shooter.isContinuousFeeding() || shooter.feedState() != FeedSequencer.State.IDLE) {
+            return true;
+        }
+        if (gamepad2.back || gamepad2.start || isGamepad2LayerTwo()) return false;
+        if (gamepad2.y && !continuousFeedBlockedUntilYRelease) return true;
+        return (gamepad2.a && !previousA)
+                || (gamepad2.b && !previousB)
+                || (gamepad2.x && !previousX);
     }
 
     private void applyManualIntake() {

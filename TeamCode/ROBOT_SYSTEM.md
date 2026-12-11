@@ -305,9 +305,10 @@ The current slide and turret limits are software checks. They do not detect a ja
 | Right stick X | Turn |
 | Hold `RB` | Slow mode (`DRIVE_SLOW_SCALE`, currently 40% speed) |
 | Hold `LB` | Super slow mode at half the slow scale; takes priority over RB (currently 20%) |
+| Hold `RT` past 50% | Run intake inward at configured manual intake power |
+| Hold `LT` past 50% | Run intake outward/reverse at configured manual intake power |
 | `Y` | Toggle field centric / robot centric; starts robot centric |
 | `Back` | Reset field centric heading: the direction the robot faces now becomes field-forward |
-| Triggers | Unused |
 | During init, D-pad left/right | Select and save Red / Blue; switch to that alliance's Limelight pipeline |
 | During init, `X` | Re-zero the slide and turret encoders (both must be at home) |
 | `Start` | Bypass Flower's time lockout while held, if that lock is enabled |
@@ -339,13 +340,22 @@ clears the saved choice.
 | `Start` | Suppress A/B/X/Y feed requests while held |
 | Right trigger | Unused |
 
+Gamepad 1 trigger intake works in either Gamepad 2 layer only when no Gamepad 2 feed is requested or
+active. Gamepad 2 A/B/X/Y feed requests and active timed or continuous feeds take priority over
+Gamepad 1 triggers, which do not interrupt feeding. Gamepad 2's manual intake D-pad also takes
+priority when both drivers request intake. Holding both Gamepad 1 triggers commands no manual intake.
+Gamepad 2 Back stops the intake regardless of Gamepad 1 trigger input.
+
 The launcher uses open-loop power in TeleOp. Selecting power or requesting a timed feed starts the
 launcher; A/B/X feeding waits for `FEED_SPINUP_SECONDS`, then opens the gate and runs the intake
 for each pulse. Y instead runs the launcher, gate, and intake immediately until released; entering
 Layer 2 or holding Start also stops Y feeding and closes the gate. There is no RPM readiness check
 in TeleOp. Changing power cancels any queued timed feed and restarts the spin-up timer. A/B/X/Y
-work in Layer 1. Manual intake, slide, hood, turret, gate, Flower, or ramp commands cancel a timed
-feed sequence but leave the launcher spinning. While Y is held, it takes priority over manual intake.
+work in Layer 1. Gamepad 2 manual intake, slide, hood, turret, gate, Flower, or ramp commands cancel
+a timed feed sequence but leave the launcher spinning. While Y is held, it takes priority over
+manual intake.
+Gamepad 1 trigger intake is ignored while any Gamepad 2 timed or continuous feed is requested or
+active; it never cancels a feed sequence.
 Gamepad 2 Back cancels feeding, leaves the gate where it is, and stops intake and launcher. If it
 interrupts Y, release Y before starting continuous feeding again. The last selected power preset
 remains latched for later feeds. TeleOp displays measured launcher RPM at the top of the

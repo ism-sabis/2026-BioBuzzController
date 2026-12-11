@@ -14,12 +14,17 @@ robot. Gamepad 2 controls the mechanisms. Gamepad 2 has two layers selected by i
 | Right stick X | Turn |
 | Right bumper (RB) | Slow drive, 40% scale |
 | Left bumper (LB) | Super slow drive, 20% scale (half of slow mode). LB takes priority if both bumpers are held. |
+| Right trigger (RT, hold over 50%) | Run intake inward at configured manual intake power |
+| Left trigger (LT, hold over 50%) | Run intake outward/reverse at configured manual intake power |
 | Y | Toggle robot-centric/field-centric drive |
 | Back | Reset the IMU heading reference |
 | Start (hold) | Bypass the Flower lockout, if that lockout is enabled in `RobotConfig` |
 
-Gamepad 1 has no intake control. Its triggers and D-pad have no active TeleOp action; the D-pad
-alliance selection applies during INIT only. Face buttons other than Y have no active drive action.
+Gamepad 1 trigger control works during either Gamepad 2 layer, but yields to Gamepad 2 feed controls:
+Gamepad 1 triggers are ignored while a Gamepad 2 timed or continuous feed is requested or active.
+Gamepad 2's manual intake D-pad also takes priority if both drivers command intake. If both Gamepad 1
+triggers are held past the threshold, neither direction is commanded. The D-pad alliance selection
+applies during INIT only. Face buttons other than Y have no active drive action.
 
 ### During INIT
 
@@ -51,11 +56,11 @@ The base layer is active when Gamepad 2's left trigger is at or below 50%.
 | Back | Cancel feeding, stop launcher/intake, leave the gate where it is, and stop manual slide/turret power |
 
 A/B/X use the currently selected launcher power. A timed feed spins up the launcher, then operates
-the gate and intake through the feed sequence. Manual intake movement cancels an active timed feed.
-Y immediately runs all three at the selected launcher power, without waiting for spin-up. Manual
-intake commands do not override Y while it is held. Flower mode commands the slide and turret to
-their Flower targets. If the Flower lockout is enabled, hold Gamepad 1 Start to override it;
-otherwise Flower mode is available at any time.
+the gate and intake through the feed sequence. Gamepad 2 D-pad manual intake cancels an active timed
+feed. Gamepad 1 triggers are ignored while a Gamepad 2 feed is requested or active. Y immediately
+runs the launcher, gate, and intake at the selected power without waiting for spin-up. Flower mode
+commands the slide and turret to their Flower targets. If the Flower lockout is enabled, hold
+Gamepad 1 Start to override it; otherwise Flower mode is available at any time.
 
 ## Gamepad 2 left-trigger layer
 
@@ -92,6 +97,9 @@ lower travel; BRAKE is used only near the upper end (1500 ticks on, 1450 ticks o
   position, and Flower mode toggle remain as set. If Back interrupts Y, release Y before starting
   continuous feeding again.
 - Gamepad 2 left trigger switches layers; right trigger has no TeleOp action.
+- Gamepad 2 feed requests and active timed/continuous feeds take priority over Gamepad 1 triggers;
+  those triggers do not interrupt feeding. Gamepad 2 manual intake D-pad input also takes priority
+  over Gamepad 1 triggers. Gamepad 2 Back stops the intake regardless of Gamepad 1 trigger input.
 - Switching to the left-trigger layer or holding Start ends continuous feeding and closes the gate.
 - Holding Gamepad 2 Start suppresses A/B/X/Y feed requests so the controller can be paired.
 - Holding both Gamepad 2 turret bumpers commands zero turret power.
