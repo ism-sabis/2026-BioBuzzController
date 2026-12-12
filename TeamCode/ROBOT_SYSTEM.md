@@ -482,7 +482,7 @@ The user has accepted the forward, strafe, and turn scales, and `DRIVE_SCALE_CAL
 The camera center offset comes from the current V4 Assembly CAD with the turret mapped back to
 encoder zero. The center of the Limelight's front glass plane is 71.602 mm behind the turret gear
 axis (−2.819 inches forward offset), has zero lateral offset, and is 65.771 mm above the gear axis.
-The code keeps the configured 180-degree yaw and 45-degree upward pitch. The field projection uses
+The code keeps the configured 180-degree yaw and 90-degree upward pitch. The field projection uses
 the horizontal offset; the start-to-midfield distance is set to 72 inches.
 Verify local pose signs and drift on the foam tile while using the feature. On a dropout without a valid,
 recent field target, the turret holds its current angle. With field aiming disabled, Limelight
@@ -634,7 +634,7 @@ claim about the final robot.
 | `LIMELIGHT_CAMERA_FORWARD_OFFSET_INCHES` | `-2.819` | Current V4 Assembly glass-center offset at encoder zero; negative means behind the turret axis |
 | `LIMELIGHT_CAMERA_RIGHT_OFFSET_INCHES` | `0.0` | Glass-center offset at encoder zero; positive is robot-right |
 | `LIMELIGHT_CAMERA_YAW_OFFSET_DEGREES` | `180` | Camera faces backward at turret encoder zero |
-| `LIMELIGHT_CAMERA_PITCH_UP_DEGREES` | `45` | Camera optical-axis pitch above horizontal; field-pose projection compensates for pitch |
+| `LIMELIGHT_CAMERA_PITCH_UP_DEGREES` | `90` | Camera optical-axis pitch above horizontal; field-pose projection compensates for pitch |
 | `FIELD_AIM_MAX_DROPOUT_SECONDS` | `0` | Optional prediction timeout; zero means keep predicting until reacquisition or HIVE switch |
 | `RED_LIMELIGHT_PIPELINE`, `BLUE_LIMELIGHT_PIPELINE` | `0`, `0` | Limelight pipeline indexes |
 | `RAMP_DRIVE_GEAR_TEETH`, `RAMP_DRIVEN_GEAR_TEETH` | `12`, `48` | Gear tooth counts; output rotates opposite the input |
@@ -774,7 +774,7 @@ the separate speed-up acceleration and maximum velocity.
    while the turret remains at zero. If it says `valid frame; no
    fiducials detected`, fix the pipeline, tag family, focus/exposure, or camera view before changing
    gains. With chassis aiming disabled, check that the turret turns toward the tag; tune `LIMELIGHT_DIRECT_POWER_PER_DEGREE` in
-   BioBuzz Tuning, keeping its power cap low. The camera's 45-degree upward pitch does not prevent
+   BioBuzz Tuning, keeping its power cap low. The camera's 90-degree upward pitch does not prevent
    horizontal `tx` aiming when the tag is visible. Field-pose prediction now includes pitch
    compensation, and field-pose tracking is enabled with the accepted scales and 72-inch midpoint.
    Verify its signs and drift on the foam tile before relying on dropout prediction. Live `tx`

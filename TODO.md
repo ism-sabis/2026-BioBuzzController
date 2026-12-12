@@ -7,4 +7,4 @@
 - [ ] Tune the TeleOp launcher power presets and fixed feed spin-up delay; confirm the intake and gate pulse timings with game pieces.
 - [ ] Verify the user-accepted Pedro forward/strafe/turn scales and enabled pose tracking on the foam tile; retune if signs or drift require it.
 - [ ] Check hood linkage travel at servo commands 0.0 and 1.0; narrow `HOOD_MIN_POSITION` / `HOOD_MAX_POSITION` if either endpoint binds.
-- [ ] Verify the CAD-derived Limelight transform, 45-degree upward pitch, and 72-inch start-to-midfield distance against the robot and field; retune pose tracking if needed.
+- [ ] Verify the CAD-derived Limelight transform, 90-degree upward pitch, and 72-inch start-to-midfield distance against the robot and field; retune pose tracking if needed.

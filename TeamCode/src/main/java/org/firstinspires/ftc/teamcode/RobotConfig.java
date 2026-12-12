@@ -155,7 +155,7 @@ public final class RobotConfig {
     /** Camera yaw at turret encoder zero; positive is counterclockwise from chassis-forward. */
     public static double LIMELIGHT_CAMERA_YAW_OFFSET_DEGREES = 180.0;
     /** Camera optical axis pitch above horizontal at turret encoder zero. */
-    public static double LIMELIGHT_CAMERA_PITCH_UP_DEGREES = 45.0;
+    public static double LIMELIGHT_CAMERA_PITCH_UP_DEGREES = 90.0;
     /** Reject implausibly short/long camera-space tag range when recording a field target. */
     public static double LIMELIGHT_FIELD_TARGET_MIN_RANGE_INCHES = 4.0;
     public static double LIMELIGHT_FIELD_TARGET_MAX_RANGE_INCHES = 180.0;
