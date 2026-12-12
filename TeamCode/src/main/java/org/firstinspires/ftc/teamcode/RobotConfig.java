@@ -149,7 +149,7 @@ public final class RobotConfig {
     /** The two HIVE groups switch only after clearing this distance around the midpoint. */
     public static double HIVE_SWITCH_HYSTERESIS_INCHES = 8.0;
     /** CAD glass-center offset at encoder zero; negative means behind the turret axis. */
-    public static double LIMELIGHT_CAMERA_FORWARD_OFFSET_INCHES = -3.428;
+    public static double LIMELIGHT_CAMERA_FORWARD_OFFSET_INCHES = -2.819;
     /** CAD glass-center offset at encoder zero; positive is robot-right. */
     public static double LIMELIGHT_CAMERA_RIGHT_OFFSET_INCHES = 0.0;
     /** Camera yaw at turret encoder zero; positive is counterclockwise from chassis-forward. */

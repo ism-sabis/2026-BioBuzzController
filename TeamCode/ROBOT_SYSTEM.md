@@ -479,9 +479,12 @@ visible, which lets it follow a HIVE CELL as it tips. HIVE IDs do not provide ro
 encoder drift can accumulate during a long dropout, so this prediction is only for short gaps.
 
 The user has accepted the forward, strafe, and turn scales, and `DRIVE_SCALE_CALIBRATED` is true.
-The camera center offset, yaw, and upward pitch are derived from the Master Assembly CAD with the
-turret mapped back to encoder zero; the start-to-midfield distance is set to 72 inches. Verify local
-pose signs and drift on the foam tile while using the feature. On a dropout without a valid,
+The camera center offset comes from the current V4 Assembly CAD with the turret mapped back to
+encoder zero. The center of the Limelight's front glass plane is 71.602 mm behind the turret gear
+axis (−2.819 inches forward offset), has zero lateral offset, and is 65.771 mm above the gear axis.
+The code keeps the configured 180-degree yaw and 45-degree upward pitch. The field projection uses
+the horizontal offset; the start-to-midfield distance is set to 72 inches.
+Verify local pose signs and drift on the foam tile while using the feature. On a dropout without a valid,
 recent field target, the turret holds its current angle. With field aiming disabled, Limelight
 tracking remains direct power from `tx`, and a missing tag holds the current angle.
 
@@ -628,7 +631,7 @@ claim about the final robot.
 | `FIELD_MIDPOINT_FROM_START_INCHES` | `72` | Start-pose distance to midfield |
 | `HIVE_SWITCH_HYSTERESIS_INCHES` | `8` | Buffer around midfield to avoid rapid HIVE switching |
 | `LIMELIGHT_CAMERA_TRANSFORM_CALIBRATED` | `true` | CAD geometry and turret-zero orientation are mapped to robot axes |
-| `LIMELIGHT_CAMERA_FORWARD_OFFSET_INCHES` | `-3.428` | Glass-center offset at encoder zero; negative means behind the turret axis |
+| `LIMELIGHT_CAMERA_FORWARD_OFFSET_INCHES` | `-2.819` | Current V4 Assembly glass-center offset at encoder zero; negative means behind the turret axis |
 | `LIMELIGHT_CAMERA_RIGHT_OFFSET_INCHES` | `0.0` | Glass-center offset at encoder zero; positive is robot-right |
 | `LIMELIGHT_CAMERA_YAW_OFFSET_DEGREES` | `180` | Camera faces backward at turret encoder zero |
 | `LIMELIGHT_CAMERA_PITCH_UP_DEGREES` | `45` | Camera optical-axis pitch above horizontal; field-pose projection compensates for pitch |
