@@ -1,15 +1,24 @@
 package org.firstinspires.ftc.teamcode;
 
-/** Launcher wheel, gate servo and intake, including the timed ball-feed sequence. */
+/** Paired RPM-controlled shooter wheels, gate, and intake feed sequence. */
 public final class Shooter {
     private final RobotHardware robot;
     private final FeedSequencer feed = new FeedSequencer();
     private boolean spinning;
-    private boolean velocityControl;
+    private boolean maxPowerMode;
     private boolean continuousFeeding;
     private boolean initialGateOpen = true;
     private boolean manualGateOpen;
-    private double selectedPower = 1.0;
+    private double selectedTargetRpm = RobotConfig.LAUNCHER_TARGET_RPM;
+    private double maxPowerReferenceRpm;
+    private double maxPowerRightCaptureRpmSum;
+    private double maxPowerLeftCaptureRpmSum;
+    private double rightVelocityTargetRpm;
+    private double leftVelocityTargetRpm;
+    private int maxPowerCaptureSamples;
+    private boolean maxPowerTargetInitialized;
+    private boolean velocityTargetsActive;
+    private boolean maxPowerRightIsSlower;
     private double spinStartedSeconds = Double.NaN;
     private double spinupElapsedSeconds;
 
@@ -17,31 +26,34 @@ public final class Shooter {
         this.robot = robot;
     }
 
-    /** Starts the selected power and queues one pulse per requested ball. */
+    /** Starts both wheels at the selected RPM and queues one pulse per requested ball. */
     public void startFeed(int balls, double nowSeconds) {
         continuousFeeding = false;
-        if (!spinning || Double.isNaN(spinStartedSeconds)) {
-            spinning = true;
-            spinStartedSeconds = nowSeconds;
-        }
-        velocityControl = false;
+        startSpinning(nowSeconds);
         initialGateOpen = false;
         manualGateOpen = false;
         feed.start(balls);
     }
 
-    /** Runs the launcher, gate and intake continuously without a spin-up delay. */
+    /** Runs both wheels and waits for both to reach speed before opening the gate and intake. */
     public void startContinuousFeed(double nowSeconds) {
         if (continuousFeeding) return;
         feed.cancel();
-        if (!spinning || Double.isNaN(spinStartedSeconds)) {
-            spinning = true;
-            spinStartedSeconds = nowSeconds;
-        }
-        velocityControl = false;
+        startSpinning(nowSeconds);
         initialGateOpen = false;
         manualGateOpen = false;
         continuousFeeding = true;
+    }
+
+    private void startSpinning(double nowSeconds) {
+        if (!spinning) {
+            spinning = true;
+            spinStartedSeconds = nowSeconds;
+            spinupElapsedSeconds = 0.0;
+            if (maxPowerMode) {
+                resetMaxPowerCapture();
+            }
+        }
     }
 
     /** Stops continuous feeding and closes the gate. */
@@ -55,36 +67,51 @@ public final class Shooter {
         return continuousFeeding;
     }
 
-    /**
-     * Selects a latched open-loop power and starts or keeps the launcher spinning. It never moves
-     * the gate: whatever position the gate had before the call, it keeps afterward.
-     */
-    public void selectPower(double power, double nowSeconds) {
-        double nextPower = clamp(power, 0.0, 1.0);
-        boolean powerChanged = Math.abs(nextPower - selectedPower) > 1.0e-9;
-        if (powerChanged || !spinning) {
-            selectedPower = nextPower;
+    /** Selects a latched RPM target. It does not move the gate. */
+    public void selectTargetRpm(double targetRpm, double nowSeconds) {
+        double nextTarget = Math.max(0.0, targetRpm);
+        boolean targetChanged = maxPowerMode
+                || Math.abs(nextTarget - selectedTargetRpm) > 1.0e-6;
+        maxPowerMode = false;
+        maxPowerReferenceRpm = 0.0;
+        if (targetChanged || !spinning) {
+            selectedTargetRpm = nextTarget;
+            velocityTargetsActive = false;
             spinning = true;
             spinStartedSeconds = nowSeconds;
             spinupElapsedSeconds = 0.0;
             if (!feed.isIdle()) {
-                // Cancelling a feed would otherwise snap the gate to the manual state. Freeze it
-                // where it is right now instead, so the power change does not move the gate.
                 boolean gateWasOpen = gateOpen();
                 feed.cancel();
                 initialGateOpen = false;
                 manualGateOpen = gateWasOpen;
             }
         }
-        velocityControl = false;
     }
 
-    /** Drops the remaining balls of a sequence. The launcher keeps spinning. */
+    /** Measures full-power speed, then runs both wheels under velocity control at a shared RPM. */
+    public void selectMaxPower(double nowSeconds) {
+        if (maxPowerMode && spinning) return;
+        maxPowerMode = true;
+        resetMaxPowerCapture();
+        spinning = true;
+        spinStartedSeconds = nowSeconds;
+        spinupElapsedSeconds = 0.0;
+        velocityTargetsActive = false;
+        if (!feed.isIdle()) {
+            boolean gateWasOpen = gateOpen();
+            feed.cancel();
+            initialGateOpen = false;
+            manualGateOpen = gateWasOpen;
+        }
+    }
+
+    /** Drops queued balls but keeps both shooter wheels running at the selected target. */
     public void cancelFeed() {
         feed.cancel();
     }
 
-    /** Cancels feeding and cuts launcher power without moving the gate. */
+    /** Cancels feeding and cuts both shooter wheels without moving the gate. */
     public void shutDown() {
         boolean gateWasOpen = gateOpen();
         feed.cancel();
@@ -92,21 +119,28 @@ public final class Shooter {
         initialGateOpen = false;
         manualGateOpen = gateWasOpen;
         spinning = false;
-        velocityControl = false;
         spinStartedSeconds = Double.NaN;
         spinupElapsedSeconds = 0.0;
+        velocityTargetsActive = false;
     }
 
-    /** Velocity-control entry point retained for the separate Robot Tuning OpMode. */
+    /** Velocity-control entry point for the separate BioBuzz Tuning OpMode. */
     public void setSpinning(boolean on) {
-        velocityControl = true;
-        if (on && !spinning) {
-            spinning = true;
-            spinStartedSeconds = Double.NaN;
-        } else if (!on) {
+        if (on) {
+            maxPowerMode = false;
+            maxPowerReferenceRpm = 0.0;
+            selectedTargetRpm = RobotConfig.LAUNCHER_TARGET_RPM;
+            if (!spinning) {
+                spinning = true;
+                spinStartedSeconds = Double.NaN;
+            }
+        } else {
+            maxPowerMode = false;
+            maxPowerReferenceRpm = 0.0;
             spinning = false;
             spinStartedSeconds = Double.NaN;
             spinupElapsedSeconds = 0.0;
+            velocityTargetsActive = false;
         }
     }
 
@@ -114,34 +148,74 @@ public final class Shooter {
         return spinning;
     }
 
-    public double selectedPower() {
-        return selectedPower;
+    public double selectedTargetRpm() {
+        return selectedTargetRpm;
+    }
+
+    public boolean velocityTargetsActive() {
+        return velocityTargetsActive;
+    }
+
+    public double rightTargetRpm() {
+        return rightVelocityTargetRpm;
+    }
+
+    public double leftTargetRpm() {
+        return leftVelocityTargetRpm;
+    }
+
+    public boolean isMaxPowerMode() {
+        return maxPowerMode;
+    }
+
+    /** Slower wheel identified during the max-speed capture. */
+    public String maxPowerSlowerMotor() {
+        if (!maxPowerTargetInitialized) return "measuring";
+        return maxPowerRightIsSlower ? "right" : "left";
     }
 
     public double spinupElapsedSeconds() {
         return spinupElapsedSeconds;
     }
 
-    /** Manual gate command; it does not start the intake. */
+    /** Manual gate command for bench diagnosis; it does not start the intake. */
     public void setManualGate(boolean open) {
         initialGateOpen = false;
         manualGateOpen = open;
     }
 
     public boolean gateOpen() {
-        return initialGateOpen || continuousFeeding || feed.gateOpen()
+        return initialGateOpen || (continuousFeeding && ready()) || feed.gateOpen()
                 || (feed.isIdle() && manualGateOpen);
     }
 
-    /** Measured motor RPM, retained for the separate Robot Tuning OpMode's diagnostics. */
-    public double rpm() {
-        double ticksPerRev = ticksPerOutputRevolution();
-        if (ticksPerRev <= 0.0) return 0.0;
-        return Math.abs(robot.launcher.getVelocity()) * 60.0 / ticksPerRev;
+    public double rightRpm() {
+        return measuredRpm(robot.shooterRight);
     }
 
+    public double leftRpm() {
+        return measuredRpm(robot.shooterLeft);
+    }
+
+    /** Average measured wheel RPM. */
+    public double rpm() {
+        return (rightRpm() + leftRpm()) * 0.5;
+    }
+
+    /** True only when both wheels are at speed and measured RPMs are close to each other. */
     public boolean ready() {
-        return rpm() >= RobotConfig.LAUNCHER_TARGET_RPM * RobotConfig.LAUNCHER_READY_RPM_FRACTION;
+        if (!spinning) return false;
+        if (maxPowerMode && (!maxPowerTargetInitialized
+                || spinupElapsedSeconds < RobotConfig.LAUNCHER_MAX_POWER_CAPTURE_SECONDS)) {
+            return false;
+        }
+        double readyTargetRpm = maxPowerMode ? maxPowerReferenceRpm : selectedTargetRpm;
+        if (readyTargetRpm <= 0.0) return false;
+        double threshold = readyTargetRpm * RobotConfig.LAUNCHER_READY_RPM_FRACTION;
+        double right = rightRpm();
+        double left = leftRpm();
+        double syncTolerance = Math.max(75.0, readyTargetRpm * 0.03);
+        return right >= threshold && left >= threshold && Math.abs(right - left) <= syncTolerance;
     }
 
     public FeedSequencer.State feedState() {
@@ -152,29 +226,94 @@ public final class Shooter {
         return feed.ballsRemaining();
     }
 
-    /** Call once per loop. TeleOp uses elapsed spin-up time instead of measured RPM readiness. */
+    /** Call once per loop; the gate and intake remain closed until both wheels are ready. */
     public void update(double nowSeconds) {
         if (spinning) {
             if (Double.isNaN(spinStartedSeconds)) spinStartedSeconds = nowSeconds;
             spinupElapsedSeconds = Math.max(0.0, nowSeconds - spinStartedSeconds);
-            if (velocityControl) {
-                robot.launcher.setVelocity(RobotConfig.LAUNCHER_TARGET_RPM
-                        * ticksPerOutputRevolution() / 60.0);
+            double right = rightRpm();
+            double left = leftRpm();
+            if (maxPowerMode) {
+                double captureSeconds = Math.max(0.0,
+                        RobotConfig.LAUNCHER_MAX_POWER_CAPTURE_SECONDS);
+                if (spinupElapsedSeconds < captureSeconds) {
+                    // Learn each wheel's real full-power speed before choosing which one to trim.
+                    robot.shooterRight.setPower(1.0);
+                    robot.shooterLeft.setPower(1.0);
+                    if (spinupElapsedSeconds >= captureSeconds * 0.5) {
+                        maxPowerRightCaptureRpmSum += right;
+                        maxPowerLeftCaptureRpmSum += left;
+                        maxPowerCaptureSamples++;
+                    }
+                } else {
+                    initializeMaxPowerTarget(right, left);
+                    applyVelocityControl(maxPowerReferenceRpm, right, left);
+                }
             } else {
-                robot.launcher.setPower(selectedPower);
+                applyVelocityControl(selectedTargetRpm, right, left);
             }
         } else {
             spinupElapsedSeconds = 0.0;
-            robot.launcher.setPower(0.0);
+            velocityTargetsActive = false;
+            robot.shooterRight.setPower(0.0);
+            robot.shooterLeft.setPower(0.0);
         }
 
-        boolean spinupComplete = spinning && spinupElapsedSeconds
-                >= Math.max(0.0, RobotConfig.FEED_SPINUP_SECONDS);
-        feed.update(spinupComplete, nowSeconds, RobotConfig.FEED_OPEN_SECONDS,
+        feed.update(spinning && ready(), nowSeconds, RobotConfig.FEED_OPEN_SECONDS,
                 RobotConfig.FEED_GAP_SECONDS);
         robot.launcherGate.setPosition(Ramp.clamp01(gateOpen()
                 ? RobotConfig.GATE_OPEN : RobotConfig.GATE_CLOSED));
-        robot.intake.setPower(continuousFeeding || feed.gateOpen() ? RobotConfig.INTAKE_POWER : 0.0);
+        robot.intake.setPower((continuousFeeding && ready() || feed.gateOpen())
+                ? RobotConfig.INTAKE_POWER : 0.0);
+    }
+
+    private static double measuredRpm(com.qualcomm.robotcore.hardware.DcMotorEx motor) {
+        double ticksPerRev = ticksPerOutputRevolution();
+        if (ticksPerRev <= 0.0) return 0.0;
+        return Math.abs(motor.getVelocity()) * 60.0 / ticksPerRev;
+    }
+
+    private void resetMaxPowerCapture() {
+        selectedTargetRpm = 0.0;
+        maxPowerReferenceRpm = 0.0;
+        maxPowerRightCaptureRpmSum = 0.0;
+        maxPowerLeftCaptureRpmSum = 0.0;
+        maxPowerCaptureSamples = 0;
+        maxPowerTargetInitialized = false;
+        maxPowerRightIsSlower = false;
+        velocityTargetsActive = false;
+    }
+
+    private void initializeMaxPowerTarget(double rightNow, double leftNow) {
+        if (maxPowerTargetInitialized) return;
+        double rightFullPowerRpm = maxPowerCaptureSamples > 0
+                ? maxPowerRightCaptureRpmSum / maxPowerCaptureSamples : rightNow;
+        double leftFullPowerRpm = maxPowerCaptureSamples > 0
+                ? maxPowerLeftCaptureRpmSum / maxPowerCaptureSamples : leftNow;
+        maxPowerRightIsSlower = rightFullPowerRpm <= leftFullPowerRpm;
+        double slowerCapturedRpm = Math.min(rightFullPowerRpm, leftFullPowerRpm);
+        double targetFraction = clamp(RobotConfig.LAUNCHER_MAX_POWER_TARGET_FRACTION,
+                0.1, 1.0);
+        maxPowerReferenceRpm = Math.max(0.0, slowerCapturedRpm * targetFraction);
+        selectedTargetRpm = maxPowerReferenceRpm;
+        maxPowerTargetInitialized = true;
+    }
+
+    private void applyVelocityControl(double targetRpm, double rightRpm, double leftRpm) {
+        double correction = (rightRpm - leftRpm) * RobotConfig.LAUNCHER_SYNC_KP;
+        double maxCorrection = targetRpm * RobotConfig.LAUNCHER_SYNC_MAX_CORRECTION_FRACTION;
+        correction = clamp(correction, -maxCorrection, maxCorrection);
+        double rightTarget = Math.max(0.0, targetRpm - correction);
+        double leftTarget = Math.max(0.0, targetRpm + correction);
+        rightVelocityTargetRpm = rightTarget;
+        leftVelocityTargetRpm = leftTarget;
+        velocityTargetsActive = true;
+        robot.shooterRight.setVelocity(rpmToTicksPerSecond(rightTarget));
+        robot.shooterLeft.setVelocity(rpmToTicksPerSecond(leftTarget));
+    }
+
+    private static double rpmToTicksPerSecond(double rpm) {
+        return rpm * ticksPerOutputRevolution() / 60.0;
     }
 
     private static double ticksPerOutputRevolution() {

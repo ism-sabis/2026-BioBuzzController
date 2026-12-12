@@ -3,8 +3,11 @@ package org.firstinspires.ftc.teamcode;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
+import com.qualcomm.robotcore.hardware.AnalogInput;
+import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.DigitalChannel;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.IMU;
@@ -31,9 +34,11 @@ public final class RobotHardware {
     public final DcMotorEx backLeft;
     public final DcMotorEx backRight;
     public final DcMotorEx intake;
-    public final DcMotorEx turret;
+    public final CRServo turretServo;
+    public final AnalogInput turretAngle;
     public final DcMotorEx backboardSlide;
-    public final DcMotorEx launcher;
+    public final DcMotorEx shooterRight;
+    public final DcMotorEx shooterLeft;
     public final Servo rampLeft;
     public final Servo rampRight;
     public final Servo launcherGate;
@@ -56,9 +61,11 @@ public final class RobotHardware {
         backLeft = find(hardwareMap, DcMotorEx.class, "backLeft");
         backRight = find(hardwareMap, DcMotorEx.class, "backRight");
         intake = find(hardwareMap, DcMotorEx.class, "intake");
-        turret = find(hardwareMap, DcMotorEx.class, "turret");
+        turretServo = find(hardwareMap, CRServo.class, "turretServo");
+        turretAngle = find(hardwareMap, AnalogInput.class, "turretAngle");
         backboardSlide = find(hardwareMap, DcMotorEx.class, "backboardSlide");
-        launcher = find(hardwareMap, DcMotorEx.class, "launcher");
+        shooterRight = find(hardwareMap, DcMotorEx.class, "shooterRight");
+        shooterLeft = find(hardwareMap, DcMotorEx.class, "shooterLeft");
         rampLeft = find(hardwareMap, Servo.class, "rampLeft");
         rampRight = find(hardwareMap, Servo.class, "rampRight");
         launcherGate = find(hardwareMap, Servo.class, "launcherGate");
@@ -88,15 +95,15 @@ public final class RobotHardware {
         if (!POD_PORT_CHOICES.contains(motorName)) {
             throw new IllegalStateException("RobotConfig." + pod + "_POD_MOTOR_NAME is \""
                     + motorName + "\" but must be one of " + POD_PORT_CHOICES
-                    + ": the turret, slide and launcher ports carry their own encoders.");
+                    + ": choose one of the listed drive/intake motor ports.");
         }
         return hardwareMap.get(DcMotorEx.class, motorName);
     }
 
     /**
-     * Sets directions, run modes, and positional-servo targets. The slide and turret encoders are
-     * zeroed the first time this runs after the app starts, so they must be at home then. Later
-     * OpModes keep that zero; use {@link #rezeroMechanisms()} to set it again.
+     * Sets directions, run modes, and positional-servo targets. The slide encoder is zeroed the
+     * first time this runs after the app starts. The analog turret angle is zeroed by Turret at
+     * each OpMode init, as requested for this bring-up.
      */
     public void initialize() {
         // One bulk read per hub per loop instead of one hub call per encoder read.
@@ -118,22 +125,24 @@ public final class RobotHardware {
         intake.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
 
         zeroedThisInit = !mechanismsZeroed;
-        if (zeroedThisInit) {
-            rezeroMechanisms();
-        } else {
-            turret.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-            backboardSlide.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        }
-        turret.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        if (zeroedThisInit) rezeroMechanisms();
+        else backboardSlide.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         backboardSlide.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
-        launcher.setDirection(DcMotor.Direction.REVERSE);
-        launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        // The flywheel must coast when power is cut; braking it wastes the spin-up.
-        launcher.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+        turretServo.setDirection(DcMotorSimple.Direction.FORWARD);
+        turretServo.setPower(0.0);
+        shooterRight.setDirection(DcMotorSimple.Direction.REVERSE);
+        shooterLeft.setDirection(DcMotorSimple.Direction.REVERSE);
+        for (DcMotorEx motor : new DcMotorEx[] {shooterRight, shooterLeft}) {
+            motor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+            // The flywheels coast when power is cut; braking wastes spin-up energy.
+            motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+        }
         if (RobotConfig.LAUNCHER_CUSTOM_PIDF) {
-            launcher.setVelocityPIDFCoefficients(RobotConfig.LAUNCHER_P, RobotConfig.LAUNCHER_I,
-                    RobotConfig.LAUNCHER_D, RobotConfig.LAUNCHER_F);
+            for (DcMotorEx motor : new DcMotorEx[] {shooterRight, shooterLeft}) {
+                motor.setVelocityPIDFCoefficients(RobotConfig.LAUNCHER_P, RobotConfig.LAUNCHER_I,
+                        RobotConfig.LAUNCHER_D, RobotConfig.LAUNCHER_F);
+            }
         }
 
         stopAllMotors();
@@ -154,16 +163,15 @@ public final class RobotHardware {
                 RevHubOrientationOnRobot.UsbFacingDirection.UP)));
     }
 
-    /** Makes the current slide and turret positions the new zero. They must be at home. */
+    /** Makes the current slide position the new zero. The turret zero is managed by Turret. */
     public void rezeroMechanisms() {
-        resetEncoder(turret);
         resetEncoder(backboardSlide);
         mechanismsZeroed = true;
         zeroedThisInit = true;
         clearBulkCache();
     }
 
-    /** True if the slide and turret were zeroed during this OpMode, false if the zero is older. */
+    /** True if the slide encoder was zeroed during this OpMode. */
     public boolean zeroedThisInit() {
         return zeroedThisInit;
     }
@@ -191,9 +199,10 @@ public final class RobotHardware {
         backLeft.setPower(0.0);
         backRight.setPower(0.0);
         intake.setPower(0.0);
-        turret.setPower(0.0);
+        turretServo.setPower(0.0);
         backboardSlide.setPower(0.0);
-        launcher.setPower(0.0);
+        shooterRight.setPower(0.0);
+        shooterLeft.setPower(0.0);
     }
 
     private static void resetEncoder(DcMotorEx motor) {

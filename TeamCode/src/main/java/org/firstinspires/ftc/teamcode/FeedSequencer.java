@@ -3,8 +3,8 @@ package org.firstinspires.ftc.teamcode;
 /**
  * Times gate-open pulses for a requested number of balls. It has no hardware in it.
  *
- * The caller supplies the feed-start condition. TeleOp uses a fixed spin-up delay rather than
- * measured RPM; once a pulse starts, it always runs for the full open time and counts as one ball.
+ * The caller supplies the feed-start condition. The paired shooter waits for measured RPM
+ * readiness before the first pulse; once a pulse starts, it runs for the full open time.
  */
 public final class FeedSequencer {
     public enum State { IDLE, WAIT_READY, OPEN, GAP }

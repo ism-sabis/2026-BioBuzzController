@@ -11,13 +11,13 @@ making rule-dependent robot changes.
 
 ## Hardware names
 
-The existing TeleOp and Tuning OpModes require these exact names in the Robot Configuration:
-`frontLeft`, `frontRight`, `backLeft`,
-`backRight`, `intake`, `turret`, `backboardSlide`, `launcher`, `rampLeft`, `rampRight`,
+The TeleOp, Tuning, and Shot Tuning OpModes require these exact names in the Robot Configuration:
+`frontLeft`, `frontRight`, `backLeft`, `backRight`, `intake`, `turretServo`, `turretAngle`,
+`backboardSlide`, `shooterRight`, `shooterLeft`, `rampLeft`, `rampRight`,
 `launcherGate`, `hood`, `odometryLeft`, `odometryRight`, and `imu`. The eight motors are mapped as
 `DcMotorEx`; the ramp, gate, and hood are positional `Servo` devices. The odometry names are mapped
 as digital inputs, but pod encoder counts are not decoded yet. The hood starts at
-`RobotConfig.HOOD_POSITION` and can be adjusted in TeleOp or Tuning within the current 0.0-1.0
+`RobotConfig.HOOD_POSITION` and can be adjusted in TeleOp or Tuning within the current 0.0-0.6
 software range; check the linkage travel before relying on either endpoint. If any required name is
 missing, init stops with one error listing all of them. The Limelight is optional during bring-up; when
 configured, name the Limelight 3A `limelight` to enable tag aiming.
@@ -29,9 +29,10 @@ encoder ports, configured in
 
 ### Axon turret calibration bring-up
 
-For `Turret Feedback Calibration`, configure Control Hub servo port 3 as a **CR Servo** named
-`turretServo`, and Control Hub analog input 0 as `turretAngle`. This OpMode maps only those two
-devices, so it can read the Axon feedback without initializing the old motor-based turret code.
+For `Turret Feedback Calibration`, `BioBuzz TeleOp`, and `BioBuzz Tuning`, configure Control Hub
+servo port 3 as a **CR Servo** named `turretServo`, and Control Hub analog input 0 as `turretAngle`.
+The former turret motor port is now `shooterRight`; the former launcher motor port is `shooterLeft`.
+Configure both as `DcMotorEx` devices using those exact names.
 
 Hold Gamepad 1 `LB` for a negative jog or `RB` for a positive jog; releasing both stops the Axon.
 The jog power starts at 0.10 and can be adjusted from 0.05 to 0.20 with D-pad up/down. D-pad
@@ -40,12 +41,15 @@ left/right sets the known-angle label (1 degree per tap, or 10 degrees while hol
 angle label, and `B` to clear saved samples. The mode reports raw voltage and does not apply angle
 conversion or automatic travel limits.
 
-The existing TeleOp and Tuning OpModes still expect the old `turret` motor and `launcher` motor
-names. They remain unchanged until the later hardware-map update.
+The Axon output shaft drives the intermediate 50T gear through a 3.2:1 speed-up, and that gear
+drives the turret's 128T gear. This gives 0.8 Axon turns per turret turn, or 450 turret degrees per
+Axon turn; the reported 390-degree travel spans about 0.87 Axon turns. TeleOp and Tuning unwrap the
+analog voltage cycle and use the current position at OpMode init as zero. The feedback-voltage cycle
+defaults to 3.3 V per Axon turn; BioBuzz Tuning exposes this value and both direction signs.
 
-The controller assumes the slide is fully retracted and turret is at its known home angle the
-first time an OpMode initializes after the app starts, and zeroes both encoders then. Later OpModes
-keep that zero. To zero them again, put both at home and press Gamepad 1 `X` during TeleOp init.
+The controller assumes the slide is fully retracted the first time an OpMode initializes after the
+app starts and zeroes its encoder. The turret's current angle is zeroed at each OpMode init. Press
+Gamepad 1 `X` during TeleOp init to re-zero both references.
 The IMU orientation in `RobotHardware` matches the installed Hub: logo facing the robot's left,
 USB facing up.
 
@@ -70,10 +74,12 @@ configuration.
 ## Build and deploy with ADB
 
 From the repository root, run `.\deploy.ps1` to build the APK, find the Control Hub, install it,
-and relaunch Robot Controller. The script checks the device model before installing, uses a
-temporary Driver Hub USB relay when the computer cannot reach the Control Hub directly, and asks you
-to stop the active OpMode before installation. Use `-ControlHubAddress host:port` if the Control
-Hub's ADB address differs from the default `192.168.43.1:5555`; use `-DriverHubSerial` if multiple
+and relaunch Robot Controller. The script checks the device model before installing, restarts the
+local ADB server once if Windows returns socket error 10013 with no devices attached, and uses a
+temporary Driver Hub USB relay if direct access still fails. Stop the active OpMode on the Driver
+Station before running it; installation proceeds without a Y confirmation. Use
+`-ControlHubAddress host:port` if the Control Hub's ADB address differs from the default
+`192.168.43.1:5555`; use `-DriverHubSerial` if multiple
 Driver Hubs are connected. `-SkipBuild` installs an existing APK, and `-SkipLaunch` leaves Robot
 Controller closed after installation.
 
@@ -111,38 +117,56 @@ check the network after an app replacement rather than assuming its credentials 
 
 ## Calibration
 
+Use `BioBuzz Shot Tuning` to drive, adjust the hood, and collect shot data. Gamepad 1 sticks drive;
+when chassis Limelight aiming is enabled, the robot turns from filtered `tx` and the turret stays at
+its init zero; automatic turn pauses while the driver commands translation. Gamepad 2 D-pad up/down
+moves the hood by 0.005, and D-pad right toggles Flower mode
+for the turret target. Turret bumper jog is disabled during chassis aiming. Triggers run
+intake/outtake; A/B/X feed one/two/three balls at a measured RPM target; hold Y for continuous
+feed. Max-power mode measures both wheels, then controls each at a shared RPM target with cross-wheel
+correction. Telemetry shows each wheel's measured RPM, target, and error, along with their difference,
+plus aim status, turret angle/target/output, hood command, Limelight `ta` to six decimal places, filtered/raw
+`tx`, the current TA-to-hood estimate, each flywheel RPM, and the power sent to both motors. The
+piecewise-linear lookup lives in `src/main/java/org/firstinspires/ftc/teamcode/HoodTargetAreaModel.java`;
+with only the first `(0.00484, 0.464)` sample, its estimate stays at `0.464` until more points are
+added. The estimate is telemetry-only and does not move the hood automatically.
+
 Run `Motor Test` first with the wheels off the ground to check each drive motor's direction.
 
-Run `BioBuzz Tuning` with the slide retracted and turret at home. Init resets both encoders, so home
-both mechanisms before every start. It uses Gamepad 1 only. D-pad up/down selects a setting and
-left/right edits it; hold Square (FTC X) for fine steps or Triangle (FTC Y) for coarse steps. Hold R2
+Run `BioBuzz Tuning` with the slide retracted. The turret's current position becomes zero at init.
+It uses Gamepad 1 only. D-pad up/down selects a setting and
+left/right edits it; hold Square (FTC X) for fine steps or Triangle (FTC Y) for coarse steps. Hold RT
 plus D-pad left/right to step the turret target; R2 plus D-pad up returns it to zero. R2 plus Circle
 flips between targets 60 degrees inside the exact software limits: -150 and +120 degrees. The limits
 remain -210 and +180 degrees.
 
 Hold the left stick button while moving the left stick to jog the slide. Hold the right stick button
-while moving right stick X to directly power the turret motor. Hold LB or RB and move right stick Y
+while moving right stick X to directly jog the turret CR servo. Hold LB or RB and move right stick Y
 to set the ramp to level or stow; hold left trigger with right stick Y to jog the hood. Hold Cross
-(FTC A) to run the launcher in velocity mode for diagnostics; hold Circle (FTC B) without R2 to
-test the gate at any RPM. TeleOp uses open-loop power presets instead.
+(FTC A) to run both shooter motors at the selected RPM; hold Circle (FTC B) without R2 to test the
+gate at any RPM. Tuning reports each wheel's measured RPM and turret voltage, relative angle, and
+multi-turn estimate. First use the low-speed direct jog and confirm the displayed angle follows the
+physical turret direction before trying target steps or Limelight aiming.
 
-Keep maximum velocity at 360 degrees/second, speed-up acceleration at 720 degrees/second-squared,
-and Kp at 0.0058. Braking acceleration is 190 degrees/second-squared. At 360 degrees/second, its
-planned stopping distance is about 341 degrees. A 270-degree flip should peak near 285 degrees/second
-and brake without a cruise segment. If it still overshoots, record its peak angle,
+The turret uses a profiled P controller (no I or D terms). Its aggressive starting profile is Kp
+0.004, zero minimum-power kick, 0.35 automatic power cap, 360 degrees/second maximum velocity, 720
+degrees/second-squared acceleration, and 1080 degrees/second-squared braking. Manual jog remains
+capped at 0.15; Limelight tracking uses 0.04 power per degree, capped at 0.18. These values have
+not been physically tuned; stop if it
+overshoots, and record its peak angle,
 measured speed, profile speed, and power request before changing another setting. D-pad
 changes it by 10 per tap, Square fine mode by 1, and Triangle coarse mode by 100. Keep
-`TURRET_MIN_POWER` at 0.08; it is the measured breakaway value. Telemetry shows profile and measured
+`TURRET_MIN_POWER` at its conservative starting value and tune only after confirming the servo
+deadband. Telemetry shows profile and measured
 turret speed. Copy the displayed Java assignment into `RobotConfig`; tuner edits reset when the
 Robot Controller app restarts. See
 [`ROBOT_SYSTEM.md`](ROBOT_SYSTEM.md) for the full commissioning procedure.
 
-The initial encoder counts, turret ratio, Flower positions, launch RPM, and timing values are bring
-up estimates. Calibrate slide full extension, turret output-shaft counts per revolution, motor
-encoder ticks per launcher revolution, and launch/feed timing with the mechanism clear. The
-the ramp uses positional servos again. For 75 degrees at the 48T gear, the 12T servo gear needs to
-rotate 300 degrees. On the configured 300-degree range, that uses the full 0.0-to-1.0 command
-travel for both servos. Init commands both to stow position 0.0; the left servo's software reversal
+The slide, Flower positions, launch RPM, and feed timing still need physical calibration. Confirm
+the analog feedback voltage span and direction signs with the turret clear. The ramp uses five-turn
+positional servos. For 105 degrees at the 48T gear, the 12T servo gear needs to rotate 420 degrees.
+On the nominal 1800-degree range, the starting level command is about 0.233 for both servos. Init
+commands both to stow position 0.0; the left servo's software reversal
 makes its physical direction opposite while keeping the same logical target. Index the horns so both
 sides physically align at stow, then verify the level endpoints in Tuning without binding.
 

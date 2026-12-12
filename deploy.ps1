@@ -105,6 +105,30 @@ try {
         $deviceRows = Get-AdbDeviceRows
         $targetSerial = Find-AdbDeviceSerial -Rows $deviceRows `
             -DevicePattern '(?:model:Control_Hub|product:ch_v1_box)'
+
+        $connectText = $connectOutput -join [Environment]::NewLine
+        $noAdbDevices = @($deviceRows).Count -eq 0
+        $socketDenied = $connectText -match '10013|forbidden by its access permissions'
+        if (-not $targetSerial -and $noAdbDevices -and $socketDenied) {
+            Write-Host 'ADB has no visible devices and returned Windows socket error 10013; restarting the local ADB server and retrying once.'
+            $killOutput = & $script:AdbPath kill-server 2>&1
+            Write-AdbOutput $killOutput
+            if ($LASTEXITCODE -ne 0) {
+                throw 'Could not restart the local ADB server.'
+            }
+            $startOutput = & $script:AdbPath start-server 2>&1
+            Write-AdbOutput $startOutput
+            if ($LASTEXITCODE -ne 0) {
+                throw 'Could not restart the local ADB server.'
+            }
+
+            $connectOutput = & $script:AdbPath connect $ControlHubAddress 2>&1
+            Write-AdbOutput $connectOutput
+            Start-Sleep -Milliseconds 700
+            $deviceRows = Get-AdbDeviceRows
+            $targetSerial = Find-AdbDeviceSerial -Rows $deviceRows `
+                -DevicePattern '(?:model:Control_Hub|product:ch_v1_box)'
+        }
     }
 
     if (-not $targetSerial) {
@@ -124,6 +148,10 @@ try {
         }
 
         if (-not $driverHubSerialResolved) {
+            $lastConnectText = $connectOutput -join [Environment]::NewLine
+            if ($lastConnectText -match '10013|forbidden by its access permissions') {
+                throw "Windows still denies adb.exe network access (10013) after a local ADB restart. Allow '$script:AdbPath' on the robot's Private Wi-Fi network, or connect a Hub over USB."
+            }
             throw "No Control Hub was found. Connect it by USB or Wi-Fi, or connect a Driver Hub by USB so the script can relay ADB."
         }
 
@@ -188,11 +216,6 @@ try {
     $apkPath = Join-Path $PSScriptRoot 'TeamCode\build\outputs\apk\debug\TeamCode-debug.apk'
     if (-not (Test-Path -LiteralPath $apkPath)) {
         throw "APK not found at '$apkPath'. Build the project first."
-    }
-
-    $confirmation = Read-Host 'Stop the active OpMode on the Driver Station, then type Y to install'
-    if ($confirmation -notmatch '^(?:y|yes)$') {
-        throw 'Deployment cancelled; no APK was installed.'
     }
 
     Write-Host "Installing on $targetSerial ..."

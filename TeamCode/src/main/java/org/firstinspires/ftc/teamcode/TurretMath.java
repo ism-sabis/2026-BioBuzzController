@@ -16,7 +16,7 @@ public final class TurretMath {
         return Math.max(lower, Math.min(upper, encoderDegrees));
     }
 
-    /** Selects the reachable equivalent of a turret-relative bearing closest to the encoder angle. */
+    /** Selects the reachable equivalent of a turret-relative bearing closest to the current angle. */
     static double nearestBearingTarget(double bearingDegrees, double currentDegrees,
                                        double minDegrees, double maxDegrees) {
         // Each equivalent is bearingDegrees + 360 * turns for an integer number of turns.

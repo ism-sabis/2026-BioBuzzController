@@ -16,8 +16,8 @@ public class EncoderCheck extends OpMode {
 
     private static final String[] NAMES = {
             "frontLeft (Expansion 0)", "backLeft (Expansion 1)",
-            "intake (Expansion 2)", "launcher (Expansion 3)",
-            "backboardSlide (Control 0)", "turret (Control 1)",
+            "intake (Expansion 2)", "shooterLeft (Expansion 3)",
+            "backboardSlide (Control 0)", "shooterRight (Control 1)",
             "backRight (Control 2)", "frontRight (Control 3)"
     };
 
@@ -40,9 +40,9 @@ public class EncoderCheck extends OpMode {
                 hardwareMap.get(DcMotorEx.class, "frontLeft"),
                 hardwareMap.get(DcMotorEx.class, "backLeft"),
                 hardwareMap.get(DcMotorEx.class, "intake"),
-                hardwareMap.get(DcMotorEx.class, "launcher"),
+                hardwareMap.get(DcMotorEx.class, "shooterLeft"),
                 hardwareMap.get(DcMotorEx.class, "backboardSlide"),
-                hardwareMap.get(DcMotorEx.class, "turret"),
+                hardwareMap.get(DcMotorEx.class, "shooterRight"),
                 hardwareMap.get(DcMotorEx.class, "backRight"),
                 hardwareMap.get(DcMotorEx.class, "frontRight")
         };
@@ -63,8 +63,9 @@ public class EncoderCheck extends OpMode {
             motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
             motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         }
-        // Preserve the launcher's normal coasting behavior when its short pulse ends.
+        // Preserve both shooter wheels' normal coasting behavior when their pulse ends.
         motors[3].setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+        motors[5].setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
     }
 
     @Override
@@ -105,9 +106,9 @@ public class EncoderCheck extends OpMode {
                 motors[7].getCurrentPosition());
         telemetry.addData("BL / BR", "%d / %d", motors[1].getCurrentPosition(),
                 motors[6].getCurrentPosition());
-        telemetry.addData("Intake / launcher", "%d / %d", motors[2].getCurrentPosition(),
+        telemetry.addData("Intake / shooterLeft", "%d / %d", motors[2].getCurrentPosition(),
                 motors[3].getCurrentPosition());
-        telemetry.addData("Slide / turret", "%d / %d", motors[4].getCurrentPosition(),
+        telemetry.addData("Slide / shooterRight", "%d / %d", motors[4].getCurrentPosition(),
                 motors[5].getCurrentPosition());
         telemetry.update();
     }

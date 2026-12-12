@@ -2,7 +2,6 @@ package org.firstinspires.ftc.teamcode;
 
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
-import com.qualcomm.robotcore.hardware.DcMotor;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
 import org.firstinspires.ftc.robotcore.external.navigation.Position;
@@ -11,17 +10,56 @@ import java.util.List;
 
 /** Turret: profiled Flower positions, direct Limelight tracking, and direct manual power. */
 public final class Turret {
-    private static final double ZERO_POWER_FLOAT_BELOW_DEG_PER_SEC = 0.5;
-    private static final double ZERO_POWER_BRAKE_ABOVE_DEG_PER_SEC = 1.0;
+    private static final long VELOCITY_SAMPLE_INTERVAL_NANOS = 10_000_000L;
+
+    private static final class AimTarget {
+        final LLResultTypes.FiducialResult representativeTag;
+        final LLResultTypes.FiducialResult firstMemoryTag;
+        final LLResultTypes.FiducialResult secondMemoryTag;
+        final int memoryKey;
+        final double tx;
+        final double area;
+        final String description;
+
+        AimTarget(LLResultTypes.FiducialResult representativeTag,
+                LLResultTypes.FiducialResult firstMemoryTag,
+                LLResultTypes.FiducialResult secondMemoryTag, int memoryKey, double tx,
+                double area, String description) {
+            this.representativeTag = representativeTag;
+            this.firstMemoryTag = firstMemoryTag;
+            this.secondMemoryTag = secondMemoryTag;
+            this.memoryKey = memoryKey;
+            this.tx = tx;
+            this.area = area;
+            this.description = description;
+        }
+    }
 
     private final RobotHardware robot;
     private double targetDegrees;
     private boolean tagVisible;
     private int lastTagId = -1;
+    private double lastRawTx;
     private double lastTx;
+    private double lastTargetArea;
+    private String lastTargetDescription = "no tag selected";
+    private boolean txFilterInitialized;
+    private int txFilterTargetKey = Integer.MIN_VALUE;
+    private final double[] centerPairTxDelta = new double[4];
+    private final long[] centerPairLastSeenNanos = new long[4];
+    private final boolean[] centerPairGeometryValid = new boolean[4];
     private String limelightStatus = "not checked yet";
     private double lastPowerRequest;
-    private DcMotor.ZeroPowerBehavior zeroPowerBehavior = DcMotor.ZeroPowerBehavior.BRAKE;
+    private boolean feedbackInitialized;
+    private boolean feedbackValid;
+    private double previousFeedbackPhase;
+    private double accumulatedAxonTurns;
+    private double zeroAbsoluteTurretDegrees;
+    private double currentTurretDegrees;
+    private double feedbackVoltage;
+    private double measuredVelocityDegreesPerSecond;
+    private double velocitySampleAngle;
+    private long velocitySampleNanos;
     /** True after an automatic move pushed without moving long enough to be treated as stalled. */
     private boolean stalled;
     private double stalledTargetDegrees;
@@ -38,30 +76,106 @@ public final class Turret {
     private double fieldTargetY;
     private long fieldTargetObservedNanos;
     private int fieldTargetId = -1;
+    private int fieldTargetMemoryKey = Integer.MIN_VALUE;
     private boolean fieldTargetValid;
     private int activeTagMin = Integer.MIN_VALUE;
     private int activeTagMax = Integer.MIN_VALUE;
 
     public Turret(RobotHardware robot) {
         this.robot = robot;
+        refreshFeedback();
+        zeroAtCurrentPosition();
         setHoldTarget(degrees());
     }
 
-    private void setHoldTarget(double encoderDegrees) {
-        targetDegrees = TurretMath.holdTarget(encoderDegrees, RobotConfig.TURRET_MIN_DEGREES,
+    private void setHoldTarget(double angleDegrees) {
+        targetDegrees = TurretMath.holdTarget(angleDegrees, RobotConfig.TURRET_MIN_DEGREES,
                 RobotConfig.TURRET_MAX_DEGREES);
     }
 
     public double degrees() {
-        return TurretMath.ticksToDegrees(robot.turret.getCurrentPosition(),
-                RobotConfig.TURRET_TICKS_PER_REVOLUTION);
+        refreshFeedback();
+        return currentTurretDegrees;
     }
 
-    /** Encoder velocity in turret-output degrees per second, signed like {@link #degrees()}. */
+    /** Analog-feedback velocity in turret-output degrees per second. */
     public double measuredVelocityDegreesPerSecond() {
-        double ticksPerRevolution = Math.max(1.0,
-                Math.abs(RobotConfig.TURRET_TICKS_PER_REVOLUTION));
-        return robot.turret.getVelocity() * 360.0 / ticksPerRevolution;
+        refreshFeedback();
+        return measuredVelocityDegreesPerSecond;
+    }
+
+    /** Re-zeroes the current physical position and restarts the relative multi-turn tracker. */
+    public void zeroAtCurrentPosition() {
+        refreshFeedback();
+        zeroAbsoluteTurretDegrees = absoluteTurretDegrees();
+        currentTurretDegrees = 0.0;
+        measuredVelocityDegreesPerSecond = 0.0;
+        velocitySampleAngle = 0.0;
+        velocitySampleNanos = System.nanoTime();
+        targetDegrees = 0.0;
+        profilePositionDegrees = 0.0;
+        profileVelocityDegreesPerSecond = 0.0;
+        profileInitialized = false;
+    }
+
+    public double feedbackVoltage() {
+        refreshFeedback();
+        return feedbackVoltage;
+    }
+
+    public double axonTurnsSinceZero() {
+        refreshFeedback();
+        return (currentTurretDegrees / 360.0)
+                * RobotConfig.TURRET_AXON_TURNS_PER_TURRET_TURN;
+    }
+
+    public boolean feedbackValid() {
+        refreshFeedback();
+        return feedbackValid;
+    }
+
+    private double absoluteTurretDegrees() {
+        return accumulatedAxonTurns * 360.0
+                / RobotConfig.TURRET_AXON_TURNS_PER_TURRET_TURN;
+    }
+
+    /** Unwraps one-turn analog feedback into relative multi-turn Axon rotation. */
+    private void refreshFeedback() {
+        double voltsPerRevolution = RobotConfig.TURRET_FEEDBACK_VOLTS_PER_AXON_REVOLUTION;
+        feedbackVoltage = robot.turretAngle.getVoltage();
+        if (!Double.isFinite(feedbackVoltage) || !Double.isFinite(voltsPerRevolution)
+                || voltsPerRevolution <= 0.0) {
+            feedbackValid = false;
+            robot.turretServo.setPower(0.0);
+            return;
+        }
+
+        double phase = feedbackVoltage / voltsPerRevolution;
+        phase -= Math.floor(phase);
+        long now = System.nanoTime();
+        if (!feedbackInitialized) {
+            feedbackInitialized = true;
+            feedbackValid = true;
+            previousFeedbackPhase = phase;
+            velocitySampleAngle = 0.0;
+            velocitySampleNanos = now;
+            currentTurretDegrees = 0.0;
+            return;
+        }
+
+        double turnDelta = phase - previousFeedbackPhase;
+        turnDelta -= Math.rint(turnDelta);
+        accumulatedAxonTurns += turnDelta * RobotConfig.TURRET_FEEDBACK_DIRECTION;
+        previousFeedbackPhase = phase;
+        currentTurretDegrees = absoluteTurretDegrees() - zeroAbsoluteTurretDegrees;
+
+        long velocityElapsed = now - velocitySampleNanos;
+        if (velocityElapsed >= VELOCITY_SAMPLE_INTERVAL_NANOS) {
+            measuredVelocityDegreesPerSecond = (currentTurretDegrees - velocitySampleAngle)
+                    * 1.0e9 / velocityElapsed;
+            velocitySampleAngle = currentTurretDegrees;
+            velocitySampleNanos = now;
+        }
     }
 
     public double target() {
@@ -88,6 +202,18 @@ public final class Turret {
         return lastTx;
     }
 
+    public double lastRawTx() {
+        return lastRawTx;
+    }
+
+    public double lastTargetArea() {
+        return lastTargetArea;
+    }
+
+    public String lastTargetDescription() {
+        return lastTargetDescription;
+    }
+
     /** Latest frame/filter diagnosis for Driver Station telemetry. */
     public String limelightStatus() {
         return limelightStatus;
@@ -103,10 +229,6 @@ public final class Turret {
         return stalled;
     }
 
-    public String zeroPowerBehavior() {
-        return zeroPowerBehavior.toString();
-    }
-
     public boolean limelightPowerActive() {
         return limelightPowerActive;
     }
@@ -120,7 +242,7 @@ public final class Turret {
     }
 
     /**
-     * Drives the turret toward the goal tag using proportional motor power from its horizontal
+     * Drives the turret toward the goal tag using proportional CR-servo power from horizontal
      * camera error. A stale or missing target releases vision power and holds the current angle.
      *
      * @param minTagId lowest AprilTag ID to aim at (inclusive)
@@ -136,58 +258,98 @@ public final class Turret {
      */
     public void trackTag(int minTagId, int maxTagId, FieldPoseEstimator fieldPose,
             boolean fieldAimEnabled) {
+        updateTagTracking(minTagId, maxTagId, fieldPose, fieldAimEnabled, true);
+    }
+
+    /** Reads and filters Limelight targets for chassis aiming without commanding the turret. */
+    public void observeTagForChassis(int minTagId, int maxTagId) {
+        updateTagTracking(minTagId, maxTagId, null, false, false);
+    }
+
+    private void updateTagTracking(int minTagId, int maxTagId, FieldPoseEstimator fieldPose,
+            boolean fieldAimEnabled, boolean commandTurret) {
         if (minTagId != activeTagMin || maxTagId != activeTagMax) {
             fieldTargetValid = false;
             fieldTargetId = -1;
+            fieldTargetMemoryKey = Integer.MIN_VALUE;
             activeTagMin = minTagId;
             activeTagMax = maxTagId;
         }
         tagVisible = false;
+        if (!commandTurret) {
+            limelightPowerActive = false;
+            fieldPredictionActive = false;
+            manualPowerActive = false;
+        }
         if (robot.limelight == null) {
-            handleMissingTag("Limelight not mapped", fieldPose, fieldAimEnabled);
+            handleMissingTag("Limelight not mapped", fieldPose, fieldAimEnabled,
+                    commandTurret);
             return;
         }
         LLResult result = robot.limelight.getLatestResult();
         if (result == null) {
-            handleMissingTag("no camera result", fieldPose, fieldAimEnabled);
+            handleMissingTag("no camera result", fieldPose, fieldAimEnabled, commandTurret);
             return;
         }
         if (!result.isValid()) {
-            handleMissingTag("camera result invalid", fieldPose, fieldAimEnabled);
+            handleMissingTag("camera result invalid", fieldPose, fieldAimEnabled,
+                    commandTurret);
             return;
         }
         double stalenessMs = result.getStaleness();
         if (stalenessMs > RobotConfig.LIMELIGHT_MAX_STALENESS_MS) {
             handleMissingTag("frame stale: " + (int) stalenessMs + " ms", fieldPose,
-                    fieldAimEnabled);
+                    fieldAimEnabled, commandTurret);
             return;
         }
 
         List<LLResultTypes.FiducialResult> detections = result.getFiducialResults();
         if (detections == null || detections.isEmpty()) {
-            handleMissingTag("valid frame; no fiducials detected", fieldPose, fieldAimEnabled);
+            handleMissingTag("valid frame; no fiducials detected", fieldPose, fieldAimEnabled,
+                    commandTurret);
             return;
         }
 
-        LLResultTypes.FiducialResult best = null;
         StringBuilder detectedIds = new StringBuilder();
         for (LLResultTypes.FiducialResult tag : detections) {
             int id = tag.getFiducialId();
             if (detectedIds.length() > 0) detectedIds.append(',');
             detectedIds.append(id);
-            if (id < minTagId || id > maxTagId) continue;
-            if (best == null || tag.getTargetArea() > best.getTargetArea()) best = tag;
         }
-        if (best == null) {
+        AimTarget target = selectAimTarget(detections, minTagId, maxTagId);
+        if (target == null) {
             handleMissingTag("saw IDs [" + detectedIds + "] outside active range "
-                    + minTagId + "-" + maxTagId, fieldPose, fieldAimEnabled);
+                    + minTagId + "-" + maxTagId, fieldPose, fieldAimEnabled, commandTurret);
             return;
         }
-        if (fieldAimEnabled && fieldPose != null) rememberFieldTarget(best, fieldPose);
+        if (fieldAimEnabled && fieldPose != null) {
+            rememberFieldTarget(target.firstMemoryTag, target.secondMemoryTag, target.memoryKey,
+                    fieldPose);
+        }
         tagVisible = true;
-        lastTagId = best.getFiducialId();
-        lastTx = best.getTargetXDegrees();
-        limelightStatus = "saw IDs [" + detectedIds + "]; tracking " + lastTagId;
+        lastTagId = target.representativeTag.getFiducialId();
+        lastTargetArea = target.area;
+        lastRawTx = target.tx;
+        if (!txFilterInitialized || target.memoryKey != txFilterTargetKey) {
+            lastTx = lastRawTx;
+            txFilterTargetKey = target.memoryKey;
+            txFilterInitialized = true;
+        } else {
+            double configuredAlpha = target.memoryKey < 0
+                    ? RobotConfig.LIMELIGHT_CENTER_TX_FILTER_ALPHA
+                    : RobotConfig.LIMELIGHT_TX_FILTER_ALPHA;
+            double alpha = clamp(configuredAlpha, 0.01, 1.0);
+            lastTx += alpha * (lastRawTx - lastTx);
+        }
+        lastTargetDescription = target.description;
+        limelightStatus = "saw IDs [" + detectedIds + "]; " + lastTargetDescription
+                + String.format(" ta=%.6f tx=%.1f filtered (raw %.1f)", lastTargetArea,
+                        lastTx, lastRawTx);
+        if (!commandTurret) {
+            limelightPowerActive = false;
+            fieldPredictionActive = false;
+            return;
+        }
         manualPowerActive = false;
         fieldPredictionActive = false;
         limelightPowerActive = true;
@@ -196,15 +358,134 @@ public final class Turret {
 
         double deadband = Math.max(0.0, RobotConfig.LIMELIGHT_DIRECT_DEADBAND_DEGREES);
         double maxPower = clamp(RobotConfig.LIMELIGHT_DIRECT_MAX_POWER, 0.0, 1.0);
-        double power = Math.abs(lastTx) <= deadband ? 0.0
-                : clamp(lastTx * RobotConfig.LIMELIGHT_DIRECT_POWER_PER_DEGREE,
-                        -maxPower, maxPower);
+        double requestedPower = lastTx * RobotConfig.LIMELIGHT_DIRECT_POWER_PER_DEGREE;
+        double power = 0.0;
+        if (Math.abs(lastTx) > deadband) {
+            double minPower = Math.min(maxPower,
+                    clamp(RobotConfig.LIMELIGHT_DIRECT_MIN_POWER, 0.0, 1.0));
+            double magnitude = Math.max(Math.abs(requestedPower), minPower);
+            power = Math.copySign(Math.min(magnitude, maxPower), requestedPower);
+        }
         applyPowerRequest(TurretMath.limitPower(power, degrees(),
                 RobotConfig.TURRET_MIN_DEGREES, RobotConfig.TURRET_MAX_DEGREES));
     }
 
+    /** Prefers the inner tags and estimates the same pair midpoint when one tag drops out. */
+    private AimTarget selectAimTarget(List<LLResultTypes.FiducialResult> detections,
+            int minTagId, int maxTagId) {
+        LLResultTypes.FiducialResult bestFallback = null;
+        for (LLResultTypes.FiducialResult tag : detections) {
+            int id = tag.getFiducialId();
+            if (id < minTagId || id > maxTagId) continue;
+            if (bestFallback == null || tag.getTargetArea() > bestFallback.getTargetArea()) {
+                bestFallback = tag;
+            }
+        }
+
+        int[][] hiveRanges = hiveTagRanges();
+        AimTarget bestCenterTarget = null;
+        double bestCenterArea = -1.0;
+        for (int rangeIndex = 0; rangeIndex < hiveRanges.length; rangeIndex++) {
+            int[] range = hiveRanges[rangeIndex];
+            if (range[1] < minTagId || range[0] > maxTagId) continue;
+            int firstCenterId = range[0] + 1;
+            int secondCenterId = range[1] - 1;
+            LLResultTypes.FiducialResult firstCenter = null;
+            LLResultTypes.FiducialResult secondCenter = null;
+            for (LLResultTypes.FiducialResult tag : detections) {
+                int id = tag.getFiducialId();
+                if (id < minTagId || id > maxTagId) continue;
+                if (id == firstCenterId) firstCenter = tag;
+                if (id == secondCenterId) secondCenter = tag;
+            }
+            if (firstCenter == null && secondCenter == null) continue;
+
+            LLResultTypes.FiducialResult representative;
+            if (firstCenter == null) {
+                representative = secondCenter;
+            } else if (secondCenter == null || firstCenter.getTargetArea()
+                    >= secondCenter.getTargetArea()) {
+                representative = firstCenter;
+            } else {
+                representative = secondCenter;
+            }
+            boolean bothCenterTagsVisible = firstCenter != null && secondCenter != null;
+            double candidateArea = bothCenterTagsVisible
+                    ? (firstCenter.getTargetArea() + secondCenter.getTargetArea()) * 0.5
+                    : representative.getTargetArea();
+            if (candidateArea <= bestCenterArea) continue;
+
+            long nowNanos = System.nanoTime();
+            double targetTx;
+            boolean estimatedPairMidpoint = false;
+            if (bothCenterTagsVisible) {
+                double observedDelta = secondCenter.getTargetXDegrees()
+                        - firstCenter.getTargetXDegrees();
+                if (centerPairGeometryValid[rangeIndex]) {
+                    centerPairTxDelta[rangeIndex] += 0.25
+                            * (observedDelta - centerPairTxDelta[rangeIndex]);
+                } else {
+                    centerPairTxDelta[rangeIndex] = observedDelta;
+                    centerPairGeometryValid[rangeIndex] = true;
+                }
+                centerPairLastSeenNanos[rangeIndex] = nowNanos;
+                targetTx = (firstCenter.getTargetXDegrees()
+                        + secondCenter.getTargetXDegrees()) * 0.5;
+            } else {
+                targetTx = representative.getTargetXDegrees();
+                long pairMemoryNanos = (long) (Math.max(0.0,
+                        RobotConfig.LIMELIGHT_CENTER_PAIR_MEMORY_SECONDS) * 1.0e9);
+                boolean recentPairGeometry = centerPairGeometryValid[rangeIndex]
+                        && nowNanos - centerPairLastSeenNanos[rangeIndex] <= pairMemoryNanos;
+                if (recentPairGeometry) {
+                    if (firstCenter != null) {
+                        targetTx += centerPairTxDelta[rangeIndex] * 0.5;
+                    } else {
+                        targetTx -= centerPairTxDelta[rangeIndex] * 0.5;
+                    }
+                    estimatedPairMidpoint = true;
+                }
+            }
+            String description = bothCenterTagsVisible
+                    ? "center pair " + firstCenterId + "+" + secondCenterId
+                    : "center tag " + representative.getFiducialId()
+                            + (estimatedPairMidpoint ? " (pair midpoint estimated)" : "");
+            bestCenterTarget = new AimTarget(representative, representative,
+                    bothCenterTagsVisible ? (representative == firstCenter
+                            ? secondCenter : firstCenter) : null,
+                    -range[0], targetTx, candidateArea, description);
+            bestCenterArea = candidateArea;
+        }
+        if (bestCenterTarget != null) return bestCenterTarget;
+        if (bestFallback == null) return null;
+        return new AimTarget(bestFallback, bestFallback, null,
+                hiveMemoryKeyForId(bestFallback.getFiducialId()),
+                bestFallback.getTargetXDegrees(), bestFallback.getTargetArea(),
+                "fallback tag " + bestFallback.getFiducialId());
+    }
+
+    private static int hiveMemoryKeyForId(int tagId) {
+        for (int[] range : hiveTagRanges()) {
+            if (tagId >= range[0] && tagId <= range[1]) return -range[0];
+        }
+        return tagId;
+    }
+
+    private static int[][] hiveTagRanges() {
+        return new int[][] {
+                {RobotConfig.RED_SCORING_TAG_MIN_ID, RobotConfig.RED_SCORING_TAG_MAX_ID},
+                {RobotConfig.RED_AUDIENCE_TAG_MIN_ID, RobotConfig.RED_AUDIENCE_TAG_MAX_ID},
+                {RobotConfig.BLUE_AUDIENCE_TAG_MIN_ID, RobotConfig.BLUE_AUDIENCE_TAG_MAX_ID},
+                {RobotConfig.BLUE_SCORING_TAG_MIN_ID, RobotConfig.BLUE_SCORING_TAG_MAX_ID}
+        };
+    }
+
     private void handleMissingTag(String reason, FieldPoseEstimator fieldPose,
-            boolean fieldAimEnabled) {
+            boolean fieldAimEnabled, boolean commandTurret) {
+        if (!commandTurret) {
+            limelightStatus = reason + "; no chassis correction without a visible tag";
+            return;
+        }
         double maxDropoutSeconds = Math.max(0.0, RobotConfig.FIELD_AIM_MAX_DROPOUT_SECONDS);
         boolean targetRecent = fieldTargetValid && (maxDropoutSeconds == 0.0
                 || (System.nanoTime() - fieldTargetObservedNanos)
@@ -225,6 +506,8 @@ public final class Turret {
         }
         if (fieldTargetValid && !targetRecent) {
             fieldTargetValid = false;
+            fieldTargetId = -1;
+            fieldTargetMemoryKey = Integer.MIN_VALUE;
             reason += "; pose prediction expired";
         }
         limelightStatus = reason + "; holding current angle";
@@ -232,26 +515,37 @@ public final class Turret {
     }
 
     /** Converts camera-relative tag position into the start-pose field frame. */
-    private void rememberFieldTarget(LLResultTypes.FiducialResult tag,
-            FieldPoseEstimator fieldPose) {
-        Pose3D targetPose = tag.getTargetPoseCameraSpace();
+    private void rememberFieldTarget(LLResultTypes.FiducialResult firstTag,
+            LLResultTypes.FiducialResult secondTag, int memoryKey, FieldPoseEstimator fieldPose) {
+        Pose3D targetPose = firstTag.getTargetPoseCameraSpace();
         if (targetPose == null) return;
         Position cameraTarget = targetPose.getPosition().toUnit(DistanceUnit.INCH);
+        double targetCameraX = cameraTarget.x;
+        double targetCameraY = cameraTarget.y;
+        double targetCameraZ = cameraTarget.z;
+        if (secondTag != null) {
+            Pose3D secondPose = secondTag.getTargetPoseCameraSpace();
+            if (secondPose != null) {
+                Position secondTarget = secondPose.getPosition().toUnit(DistanceUnit.INCH);
+                targetCameraX = (targetCameraX + secondTarget.x) * 0.5;
+                targetCameraY = (targetCameraY + secondTarget.y) * 0.5;
+                targetCameraZ = (targetCameraZ + secondTarget.z) * 0.5;
+            }
+        }
         // Limelight camera coordinates use +X right, +Y down, and +Z forward. Pitching the
         // optical axis up rotates some of camera-space +Y into robot-forward in the ground plane.
         double pitch = Math.toRadians(RobotConfig.LIMELIGHT_CAMERA_PITCH_UP_DEGREES);
-        double targetRight = cameraTarget.x;
-        double targetForward = cameraTarget.z * Math.cos(pitch)
-                + cameraTarget.y * Math.sin(pitch);
-        double cameraRange = Math.sqrt(cameraTarget.x * cameraTarget.x
-                + cameraTarget.y * cameraTarget.y + cameraTarget.z * cameraTarget.z);
+        double targetRight = targetCameraX;
+        double targetForward = targetCameraZ * Math.cos(pitch) + targetCameraY * Math.sin(pitch);
+        double cameraRange = Math.sqrt(targetCameraX * targetCameraX
+                + targetCameraY * targetCameraY + targetCameraZ * targetCameraZ);
         if (!Double.isFinite(cameraRange) || targetForward <= 0.0
                 || cameraRange < RobotConfig.LIMELIGHT_FIELD_TARGET_MIN_RANGE_INCHES
                 || cameraRange > RobotConfig.LIMELIGHT_FIELD_TARGET_MAX_RANGE_INCHES) {
             return;
         }
 
-        // Turret encoder-positive is clockwise; IMU-positive and camera yaw are counterclockwise.
+        // Turret-angle positive is clockwise; IMU-positive and camera yaw are counterclockwise.
         double turretHeading = fieldPose.headingRadians() - Math.toRadians(degrees());
         double cameraHeading = turretHeading
                 + Math.toRadians(RobotConfig.LIMELIGHT_CAMERA_YAW_OFFSET_DEGREES);
@@ -268,7 +562,7 @@ public final class Turret {
         double observedY = cameraY - targetForward * Math.sin(cameraHeading)
                 + targetRight * Math.cos(cameraHeading);
 
-        if (fieldTargetValid && fieldTargetId == tag.getFiducialId()) {
+        if (fieldTargetValid && fieldTargetMemoryKey == memoryKey) {
             // Damp pose noise for one sticker while letting the target move as its HIVE cell tips.
             fieldTargetX += (observedX - fieldTargetX) * 0.30;
             fieldTargetY += (observedY - fieldTargetY) * 0.30;
@@ -276,7 +570,8 @@ public final class Turret {
             fieldTargetX = observedX;
             fieldTargetY = observedY;
         }
-        fieldTargetId = tag.getFiducialId();
+        fieldTargetId = firstTag.getFiducialId();
+        fieldTargetMemoryKey = memoryKey;
         fieldTargetValid = Double.isFinite(fieldTargetX) && Double.isFinite(fieldTargetY);
         fieldTargetObservedNanos = System.nanoTime();
     }
@@ -308,7 +603,7 @@ public final class Turret {
         applyPowerRequest(0.0);
     }
 
-    /** Applies joystick power directly to the turret motor, while enforcing encoder soft limits. */
+    /** Applies joystick power to the CR servo while enforcing analog-feedback soft limits. */
     public void manualPower(double stick) {
         clearStall();
         manualPowerActive = true;
@@ -403,7 +698,25 @@ public final class Turret {
         double power = feedforward + profileError * RobotConfig.TURRET_KP;
         power = Math.max(-maxPower, Math.min(maxPower, power));
 
-        if (Math.abs(finalError) <= Math.abs(RobotConfig.TURRET_TOLERANCE_DEGREES)
+        boolean homeHoldActive = Math.abs(targetDegrees) <= 0.01
+                && Math.abs(profileVelocityDegreesPerSecond) <= 1.0
+                && Math.abs(finalError) <= RobotConfig.TURRET_HOME_HOLD_RANGE_DEGREES;
+        if (homeHoldActive) {
+            // A CR servo stops resisting external movement at zero power. Keep a gentle feedback
+            // correction around the home target, and do not let the generic stall guard disable it.
+            profilePositionDegrees = targetDegrees;
+            profileVelocityDegreesPerSecond = 0.0;
+            if (Math.abs(finalError)
+                    <= Math.abs(RobotConfig.TURRET_HOME_HOLD_DEADBAND_DEGREES)) {
+                power = 0.0;
+            } else {
+                double holdMaxPower = Math.min(maxPower,
+                        clamp(RobotConfig.TURRET_HOME_HOLD_MAX_POWER, 0.0, 1.0));
+                power = clamp(finalError * RobotConfig.TURRET_HOME_HOLD_KP,
+                        -holdMaxPower, holdMaxPower);
+            }
+            clearStall();
+        } else if (Math.abs(finalError) <= Math.abs(RobotConfig.TURRET_TOLERANCE_DEGREES)
                 && Math.abs(profileVelocityDegreesPerSecond) <= 1.0) {
             profilePositionDegrees = targetDegrees;
             profileVelocityDegreesPerSecond = 0.0;
@@ -417,7 +730,7 @@ public final class Turret {
 
         power = TurretMath.limitPower(power, current, RobotConfig.TURRET_MIN_DEGREES,
                 RobotConfig.TURRET_MAX_DEGREES);
-        applyPowerRequest(applyStallCutoff(power, finalError));
+        applyPowerRequest(homeHoldActive ? power : applyStallCutoff(power, finalError));
     }
 
     /**
@@ -461,27 +774,16 @@ public final class Turret {
     }
 
     /**
-     * Keep braking while a zero-power command is still slowing the turret, then let it coast
-     * once it is nearly stationary. This avoids holding the motor in BRAKE at rest without
-     * sacrificing the stop after releasing a moving turret.
+     * Sends a signed speed request to the CR servo. A zero request stops the actuator.
      */
     private void applyPowerRequest(double power) {
         lastPowerRequest = power;
-        double speed = Math.abs(measuredVelocityDegreesPerSecond());
-        DcMotor.ZeroPowerBehavior desired = DcMotor.ZeroPowerBehavior.BRAKE;
-        if (Math.abs(power) <= 1.0e-4) {
-            if (zeroPowerBehavior == DcMotor.ZeroPowerBehavior.FLOAT) {
-                desired = speed > ZERO_POWER_BRAKE_ABOVE_DEG_PER_SEC
-                        ? DcMotor.ZeroPowerBehavior.BRAKE : DcMotor.ZeroPowerBehavior.FLOAT;
-            } else if (speed <= ZERO_POWER_FLOAT_BELOW_DEG_PER_SEC) {
-                desired = DcMotor.ZeroPowerBehavior.FLOAT;
-            }
+        if (!feedbackValid && Math.abs(power) > 1.0e-6) {
+            robot.turretServo.setPower(0.0);
+            return;
         }
-        if (zeroPowerBehavior != desired) {
-            robot.turret.setZeroPowerBehavior(desired);
-            zeroPowerBehavior = desired;
-        }
-        robot.turret.setPower(power);
+        double servoCommand = power * RobotConfig.TURRET_SERVO_COMMAND_DIRECTION;
+        robot.turretServo.setPower(clamp(servoCommand, -1.0, 1.0));
     }
 
     private static double moveToward(double current, double target, double maxChange) {

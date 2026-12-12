@@ -11,7 +11,7 @@ import java.util.Locale;
  * a mirrored pair. Hold the bottom Cross/X button (FTC A) to spin up the launcher; hold Circle/O
  * (FTC B) to test the gate at any launcher speed, or hold right trigger plus Circle to flip between
  * turret test angles. Hold right trigger with the D-pad to change the target without changing a value.
- * Start it with the slide retracted and the turret at home: it zeroes both encoders.
+ * Turret zero is the current angle at OpMode init; the slide should be retracted before start.
  * Adjusted values are live for the current controller session; copy the reported Java values into
  * RobotConfig so they survive an app restart. Keep the robot clear when enabling manual outputs.
  */
@@ -39,7 +39,7 @@ public class RobotTuning extends OpMode {
 
     private final String[] names = {
             "SLIDE_MAX_TICKS", "SLIDE_FLOWER_TICKS", "SLIDE_KP",
-            "TURRET_TICKS_PER_REVOLUTION", "TURRET_MIN_DEGREES", "TURRET_FLOWER_DEGREES",
+            "TURRET_FEEDBACK_VOLTS_PER_AXON_REVOLUTION", "TURRET_MIN_DEGREES", "TURRET_FLOWER_DEGREES",
             "TURRET_KP", "RAMP_STOW_PAIR (fixed)", "RAMP_LEVEL_PAIR", "GATE_CLOSED", "GATE_OPEN",
             "LAUNCHER_TICKS_PER_REVOLUTION",
             "LAUNCHER_TARGET_RPM", "FEED_OPEN_SECONDS", "FEED_GAP_SECONDS",
@@ -49,14 +49,15 @@ public class RobotTuning extends OpMode {
             "TURRET_PROFILE_ACCEL_DEG_PER_SEC_SQ", "TURRET_MAX_DEGREES",
             "TURRET_PROFILE_BRAKE_ACCEL_DEG_PER_SEC_SQ",
             "LIMELIGHT_DIRECT_POWER_PER_DEGREE", "LIMELIGHT_DIRECT_MAX_POWER",
-            "LIMELIGHT_DIRECT_DEADBAND_DEGREES", "FEED_SPINUP_SECONDS"
+            "LIMELIGHT_DIRECT_DEADBAND_DEGREES", "LAUNCHER_READY_RPM_FRACTION",
+            "TURRET_FEEDBACK_DIRECTION", "TURRET_SERVO_COMMAND_DIRECTION"
     };
 
     @Override
     public void init() {
         robot = new RobotHardware(hardwareMap);
         robot.initialize();
-        // Tuning always starts from a fresh zero: put the slide and turret at home first.
+        // Slide starts retracted; the analog turret uses its current physical position as zero.
         robot.rezeroMechanisms();
         slide = new Slide(robot);
         turret = new Turret(robot);
@@ -103,7 +104,7 @@ public class RobotTuning extends OpMode {
         }
         updateRampPositions();
 
-        // Slide and R3-held turret controls apply direct motor power.
+        // Slide and R3-held turret controls apply direct power.
         if (gamepad1.left_stick_button) {
             slide.manual(MecanumMath.deadband(-gamepad1.left_stick_y, RobotConfig.STICK_DEADBAND));
         } else {
@@ -159,19 +160,25 @@ public class RobotTuning extends OpMode {
         telemetry.addLine("Hold LB/RB + right stick Y: down toward level, up toward stow.");
         telemetry.addLine("Select RAMP_LEVEL_PAIR and use D-pad left/right to tune the endpoint.");
         telemetry.addLine("The 12T:48T gears need 300 deg input rotation for 75 deg at the output.");
-        telemetry.addLine("Hold LT + right stick Y to jog hood; range is 0 down to 1 up.");
+        telemetry.addLine("Hold LT + right stick Y to jog hood; range is 0 to configured max.");
         telemetry.addLine("Press and hold a stick down while moving it to jog slide/turret.");
         telemetry.addLine("Hold bottom Cross/X (FTC A) to spin launcher.");
         telemetry.addLine("Hold Circle/O (FTC B) without RT to test gate open; release to close.");
-        telemetry.addLine("Hold R3 + right stick X for direct turret power; release to hold angle.");
+        telemetry.addLine("Hold R3 + right stick X for direct turret jog; release to hold angle.");
         telemetry.addLine("Limelight uses tx power; tune its gain, cap, and deadband in the final settings.");
         telemetry.addData("Slide encoder", slide.position());
         double turretAngle = turret.degrees();
         double turretTarget = turret.target();
-        telemetry.addData("Turret encoder ticks", robot.turret.getCurrentPosition());
         telemetry.addData("Turret angle", "%.2f deg", turretAngle);
         telemetry.addData("Turret target", "%.2f deg", turretTarget);
         telemetry.addData("Turret error", "%.2f deg", turretTarget - turretAngle);
+        telemetry.addData("Turret feedback", "%.4f V | %.3f Axon turns | %s",
+                turret.feedbackVoltage(), turret.axonTurnsSinceZero(),
+                turret.feedbackValid() ? "valid" : "invalid");
+        telemetry.addData("Turret gearing", "%.1fx overdrive; %dT:%dT | %.3f Axon turns/turret turn",
+                RobotConfig.TURRET_SERVO_TO_INTERMEDIATE_GEAR_SPEED_RATIO,
+                RobotConfig.TURRET_INTERMEDIATE_GEAR_TEETH, RobotConfig.TURRET_OUTPUT_GEAR_TEETH,
+                RobotConfig.TURRET_AXON_TURNS_PER_TURRET_TURN);
         telemetry.addData("Profile position / speed", "%.2f deg / %.1f deg/s",
                 turret.profilePositionDegrees(), turret.profileVelocityDegreesPerSecond());
         double measuredTurretVelocity = turret.measuredVelocityDegreesPerSecond();
@@ -186,7 +193,15 @@ public class RobotTuning extends OpMode {
                 RobotConfig.TURRET_PROFILE_BRAKE_ACCEL_DEG_PER_SEC_SQ);
         telemetry.addData("Hood position", "%.4f (RobotConfig.HOOD_POSITION = %.4f)",
                 hoodPosition, RobotConfig.HOOD_POSITION);
-        telemetry.addData("Launcher RPM", "%.0f (ready=%s)", shooter.rpm(), shooter.ready());
+        telemetry.addData("Shooter RPM R/L", "%.0f / %.0f, target %.0f (ready=%s)",
+                shooter.rightRpm(), shooter.leftRpm(), shooter.selectedTargetRpm(), shooter.ready());
+        if (shooter.velocityTargetsActive()) {
+            telemetry.addData("Shooter targets R/L", "%.0f / %.0f RPM",
+                    shooter.rightTargetRpm(), shooter.leftTargetRpm());
+            telemetry.addData("Shooter errors R/L", "%+.0f / %+.0f RPM",
+                    shooter.rightTargetRpm() - shooter.rightRpm(),
+                    shooter.leftTargetRpm() - shooter.leftRpm());
+        }
         telemetry.addData("Ramp servo positions", "L %.3f / R %.3f",
                 rampLeftPosition, rampRightPosition);
         telemetry.addData("Ramp travel", "%.1f%% (0%% stow, 100%% level)", rampTravel * 100.0);
@@ -215,7 +230,8 @@ public class RobotTuning extends OpMode {
             case 0: RobotConfig.SLIDE_MAX_TICKS = Math.max(1, RobotConfig.SLIDE_MAX_TICKS + wholeStep(delta)); break;
             case 1: RobotConfig.SLIDE_FLOWER_TICKS = Math.max(0, RobotConfig.SLIDE_FLOWER_TICKS + wholeStep(delta)); break;
             case 2: RobotConfig.SLIDE_KP = Math.max(0.0, RobotConfig.SLIDE_KP + delta * 0.0001); break;
-            case 3: RobotConfig.TURRET_TICKS_PER_REVOLUTION = Math.max(1.0, RobotConfig.TURRET_TICKS_PER_REVOLUTION + delta); break;
+            case 3: RobotConfig.TURRET_FEEDBACK_VOLTS_PER_AXON_REVOLUTION = Math.max(0.1,
+                    RobotConfig.TURRET_FEEDBACK_VOLTS_PER_AXON_REVOLUTION + delta * 0.1); break;
             case 4: RobotConfig.TURRET_MIN_DEGREES = Math.max(
                     RobotConfig.TURRET_PHYSICAL_MIN_DEGREES + RobotConfig.TURRET_LIMIT_MARGIN_DEGREES,
                     Math.min(RobotConfig.TURRET_MAX_DEGREES - 1.0,
@@ -257,8 +273,10 @@ public class RobotTuning extends OpMode {
                     RobotConfig.LIMELIGHT_DIRECT_MAX_POWER + delta * 0.05); break;
             case 27: RobotConfig.LIMELIGHT_DIRECT_DEADBAND_DEGREES = Math.max(0.0,
                     RobotConfig.LIMELIGHT_DIRECT_DEADBAND_DEGREES + delta * 0.1); break;
-            case 28: RobotConfig.FEED_SPINUP_SECONDS = Math.max(0.0,
-                    RobotConfig.FEED_SPINUP_SECONDS + delta * 0.1); break;
+            case 28: RobotConfig.LAUNCHER_READY_RPM_FRACTION = Math.max(0.5,
+                    Math.min(1.0, RobotConfig.LAUNCHER_READY_RPM_FRACTION + delta * 0.01)); break;
+            case 29: RobotConfig.TURRET_FEEDBACK_DIRECTION = delta > 0.0 ? 1.0 : -1.0; break;
+            case 30: RobotConfig.TURRET_SERVO_COMMAND_DIRECTION = delta > 0.0 ? 1.0 : -1.0; break;
             default: break;
         }
     }
@@ -268,7 +286,7 @@ public class RobotTuning extends OpMode {
             case 0: return RobotConfig.SLIDE_MAX_TICKS;
             case 1: return RobotConfig.SLIDE_FLOWER_TICKS;
             case 2: return RobotConfig.SLIDE_KP;
-            case 3: return RobotConfig.TURRET_TICKS_PER_REVOLUTION;
+            case 3: return RobotConfig.TURRET_FEEDBACK_VOLTS_PER_AXON_REVOLUTION;
             case 4: return RobotConfig.TURRET_MIN_DEGREES;
             case 5: return RobotConfig.TURRET_FLOWER_DEGREES;
             case 6: return RobotConfig.TURRET_KP;
@@ -293,7 +311,9 @@ public class RobotTuning extends OpMode {
             case 25: return RobotConfig.LIMELIGHT_DIRECT_POWER_PER_DEGREE;
             case 26: return RobotConfig.LIMELIGHT_DIRECT_MAX_POWER;
             case 27: return RobotConfig.LIMELIGHT_DIRECT_DEADBAND_DEGREES;
-            case 28: return RobotConfig.FEED_SPINUP_SECONDS;
+            case 28: return RobotConfig.LAUNCHER_READY_RPM_FRACTION;
+            case 29: return RobotConfig.TURRET_FEEDBACK_DIRECTION;
+            case 30: return RobotConfig.TURRET_SERVO_COMMAND_DIRECTION;
             default: return 0.0;
         }
     }

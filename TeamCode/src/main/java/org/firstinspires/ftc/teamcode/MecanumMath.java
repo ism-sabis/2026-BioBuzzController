@@ -11,6 +11,11 @@ public final class MecanumMath {
         return Math.signum(value) * (Math.abs(value) - band) / (1.0 - band);
     }
 
+    /** True when either translation stick would command nonzero drive after deadbanding. */
+    public static boolean hasTranslationInput(double forward, double strafe, double deadband) {
+        return deadband(forward, deadband) != 0.0 || deadband(strafe, deadband) != 0.0;
+    }
+
     /**
      * Converts a field-relative stick command into a robot-relative one.
      *

@@ -16,8 +16,6 @@ public final class TurretFeedbackCalibration extends OpMode {
     private static final double MAX_JOG_POWER = 0.20;
     private static final double JOG_POWER_STEP = 0.01;
     private static final int MAX_SAMPLES = 10;
-    private static final double AXON_DRIVE_GEAR_TEETH = 50.0;
-    private static final double TURRET_GEAR_TEETH = 128.0;
     private static final double TURRET_MIN_DEGREES = -210.0;
     private static final double TURRET_MAX_DEGREES = 180.0;
 
@@ -117,7 +115,7 @@ public final class TurretFeedbackCalibration extends OpMode {
 
     private void displayTelemetry(double command, double voltage) {
         double maxVoltage = turretAngle.getMaxVoltage();
-        double servoTurnsPerTurretTurn = TURRET_GEAR_TEETH / AXON_DRIVE_GEAR_TEETH;
+        double servoTurnsPerTurretTurn = RobotConfig.TURRET_AXON_TURNS_PER_TURRET_TURN;
         double servoTurnsAcrossLimits = (TURRET_MAX_DEGREES - TURRET_MIN_DEGREES)
                 / 360.0 * servoTurnsPerTurretTurn;
 
