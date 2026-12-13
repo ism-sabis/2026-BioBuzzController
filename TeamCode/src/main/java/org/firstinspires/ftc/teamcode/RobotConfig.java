@@ -200,7 +200,8 @@ public final class RobotConfig {
     public static final double HOOD_MIN_POSITION = 0.0;
     public static final double HOOD_MAX_POSITION = 0.6;
     /** Servo target for the hood at startup; 0 is down and 0.6 is the software maximum. */
-    public static double HOOD_POSITION = 0.6;
+    public static final double HOOD_DEFAULT_POSITION = 0.0;
+    public static double HOOD_POSITION = HOOD_DEFAULT_POSITION;
     /** Hood position change per control loop at full stick in TeleOp and Tuning. */
     public static final double HOOD_MANUAL_RATE_PER_LOOP = 0.012;
 

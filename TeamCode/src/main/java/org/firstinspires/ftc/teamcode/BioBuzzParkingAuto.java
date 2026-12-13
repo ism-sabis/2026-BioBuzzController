@@ -14,6 +14,8 @@ import java.util.List;
 /** Shared runner for the four parking-only visualizer routes. */
 public abstract class BioBuzzParkingAuto extends LinearOpMode {
     protected abstract BioBuzzParkingPaths.Route route();
+    protected boolean beforePath() throws InterruptedException { return true; }
+    protected String initMessage() { return "PARK ONLY; follower gains are untuned. Use a clear test area."; }
 
     @Override
     public final void runOpMode() throws InterruptedException {
@@ -45,13 +47,15 @@ public abstract class BioBuzzParkingAuto extends LinearOpMode {
             telemetry.addData("Route", selected);
             telemetry.addData("Start pose", "x %.1f y %.1f heading %.0f deg",
                     start.getX(), start.getY(), Math.toDegrees(start.getHeading()));
-            telemetry.addLine("PARK ONLY; follower gains are untuned. Use a clear test area.");
+            telemetry.addLine(initMessage());
             telemetry.addLine("Pose uses drive encoders, including heading (not the IMU).");
             telemetry.addLine("Place robot at the shown pose. Driver Station STOP or gamepad 1 Back stops.");
             telemetry.update();
 
             waitForStart();
             if (isStopRequested()) return;
+            if (!beforePath() || !opModeIsActive() || gamepad1.back) return;
+            for (LynxModule hub : hubs) hub.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
             // Reset the drive encoders after START, in case the robot moved during INIT.
             follower.setPose(start);
             follower.followPath(path, false);

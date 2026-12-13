@@ -39,9 +39,13 @@ public abstract class BioBuzzTeleOp extends LinearOpMode {
     private boolean previousA;
     private boolean previousB;
     private boolean previousX;
+    private boolean previousY;
+    private double taPowerMultiplier = 1.0;
+    private double taBaseRpm;
     private boolean continuousFeedBlockedUntilYRelease;
     private boolean previousShooterTargetUp;
     private boolean previousShooterTargetDown;
+    private boolean previousShooterPresetButton;
     private long lastShooterTargetInputNanos;
     private boolean shooterTargetInputSeen;
     private boolean slideManualActive;
@@ -70,6 +74,7 @@ public abstract class BioBuzzTeleOp extends LinearOpMode {
     public void runOpMode() {
         alliance = selectedAlliance();
         AllianceSelection.save(hardwareMap.appContext, alliance);
+        RobotConfig.HOOD_POSITION = RobotConfig.HOOD_DEFAULT_POSITION;
         robot = new RobotHardware(hardwareMap);
         robot.initialize();
         hoodPosition = RobotConfig.clampHoodPosition(RobotConfig.HOOD_POSITION);
@@ -414,6 +419,10 @@ public abstract class BioBuzzTeleOp extends LinearOpMode {
         } else if (reverseEnded) {
             shooter.shutDown();
             shooter.setManualGate(false);
+        } else if (gamepad2.right_stick_button && !previousShooterPresetButton) {
+            shooter.selectTargetRpm(5500.0, nowSeconds);
+            taPresetSelected = false;
+            shotPresetStatus = "5500 RPM preset";
         } else if (isGamepad2LayerTwo()) {
             if (gamepad2.dpad_up && !gamepad2.dpad_down && !previousShooterTargetUp) {
                 if (!taHoldBlockedUntilRelease) selectRecommendedShot(nowSeconds, currentTaValid);
@@ -431,21 +440,30 @@ public abstract class BioBuzzTeleOp extends LinearOpMode {
                 && !gamepad2.dpad_up && !previousShooterTargetDown) {
             shooter.selectTargetRpm(RobotConfig.FLOWER_SHOOTER_DOWN_RPM, nowSeconds);
             taPresetSelected = false;
-        } else if (gamepad2.y && !gamepad2.start && !continuousFeedBlockedUntilYRelease) {
-            shooter.startContinuousFeed(nowSeconds);
         } else if (manualMechanismInput || manualIntakeRequest != 0.0) {
             shooter.cancelFeed();
         } else if (!gamepad2.start) {
             // Start+A and Start+B pair a gamepad, so they must not also start a feed.
             if (gamepad2.a && !previousA) shooter.startFeed(1, nowSeconds);
             if (gamepad2.b && !previousB) shooter.startFeed(2, nowSeconds);
-            if (gamepad2.x && !previousX) shooter.startFeed(3, nowSeconds);
+        }
+        if (!gamepad2.back && !gamepad2.start && !shooterReversing && !reverseEnded) {
+            boolean increase = gamepad2.y && !previousY;
+            boolean decrease = gamepad2.x && !previousX;
+            if (increase != decrease) {
+                taPowerMultiplier = Math.max(0.0, taPowerMultiplier + (increase ? 0.05 : -0.05));
+                if (taPresetSelected && shooter.isSpinning()) {
+                    shooter.selectTargetRpm(adjustedTaRpm(), nowSeconds);
+                }
+            }
         }
         previousA = gamepad2.a;
         previousB = gamepad2.b;
         previousX = gamepad2.x;
+        previousY = gamepad2.y;
         previousShooterTargetUp = gamepad2.dpad_up;
         previousShooterTargetDown = gamepad2.dpad_down;
+        previousShooterPresetButton = gamepad2.right_stick_button;
         shooter.update(nowSeconds, taPresetGateHeldOpen);
         if (shooterReversing) {
             robot.shooterRight.setPower(-1.0);
@@ -473,16 +491,22 @@ public abstract class BioBuzzTeleOp extends LinearOpMode {
         hoodPosition = RobotConfig.clampHoodPosition(settings[0]);
         RobotConfig.HOOD_POSITION = hoodPosition;
         robot.hood.setPosition(hoodPosition);
-        shooter.selectTargetRpm(settings[1], nowSeconds);
+        taBaseRpm = settings[1];
+        shooter.selectTargetRpm(adjustedTaRpm(), nowSeconds);
         shooter.setManualGate(true);
         taPresetGateHeldOpen = true;
         taPresetSelected = true;
         shotPresetStatus = String.format("TA %.6f %s: hood %.3f, RPM ref %.0f (%s)",
                 ta, currentTaValid ? "current" : String.format("last seen %.1fs before selection",
                         Math.max(0.0, nowSeconds - lastValidShotTaSeconds)),
-                hoodPosition, settings[1],
+                hoodPosition, shooter.selectedTargetRpm(),
                 ShotCalibrationModel.withinRange(ta) ? "interpolated" : "nearest endpoint");
         return true;
+    }
+
+    private double adjustedTaRpm() {
+        return Math.min(Math.max(1.0, RobotConfig.LAUNCHER_TARGET_RPM),
+                Math.max(0.0, taBaseRpm * taPowerMultiplier));
     }
 
     /** Gamepad 2 intake/feed inputs take priority over Gamepad 1's manual intake triggers. */
@@ -522,10 +546,8 @@ public abstract class BioBuzzTeleOp extends LinearOpMode {
             return false;
         }
         if (flowerMode && (gamepad2.dpad_up || gamepad2.dpad_down)) return true;
-        if (gamepad2.y && !continuousFeedBlockedUntilYRelease) return true;
         return (gamepad2.a && !previousA)
-                || (gamepad2.b && !previousB)
-                || (gamepad2.x && !previousX);
+                || (gamepad2.b && !previousB);
     }
 
     private void applyManualIntake() {
@@ -603,6 +625,7 @@ public abstract class BioBuzzTeleOp extends LinearOpMode {
         telemetry.addData("Ramp / gate", "%s / %s", ramp.status(),
                 taPresetGateHeldOpen || shooter.gateOpen() ? "open" : "closed");
         telemetry.addData("Shot preset", shotPresetStatus);
+        telemetry.addData("TA power multiplier", "%.2fx", taPowerMultiplier);
         if (taPresetSelected) {
             boolean visionUpdated = !turretManualActive
                     && (!flowerMode || RobotConfig.LIMELIGHT_CHASSIS_AIM_ENABLED);

@@ -42,11 +42,12 @@ The base layer is active when Gamepad 2's left trigger is at or below 50%.
 | --- | --- |
 | A | Start a one-ball feed |
 | B | Start a two-ball feed |
-| X | Start a three-ball feed |
-| Y (hold) | Run both shooter wheels, then feed while both are at target speed; release to stop and close |
+| X / Square | Decrease the TA shooter-power multiplier by 0.05 |
+| Y / Triangle | Increase the TA shooter-power multiplier by 0.05 |
 | Left bumper (LB) | Manually turn the turret left when chassis Limelight aiming is disabled |
 | Right bumper (RB) | Manually turn the turret right when chassis Limelight aiming is disabled |
 | Left stick button (L3, hold) | Open the gate and run both shooter wheels at full power in reverse; release to stop and close the gate |
+| Right stick button (R3) | Select the 5500 RPM reference and start the shooter; works in either layer |
 | D-pad up | Flower off: run intake inward. Flower on: select and spin at 2000 RPM. |
 | D-pad down | Flower off: run intake in reverse. Flower on: select and spin at 1000 RPM. |
 | D-pad right | Toggle Flower mode |
@@ -56,18 +57,17 @@ The base layer is active when Gamepad 2's left trigger is at or below 50%.
 L3 reverse also works in the LT layer. It cancels any queued or continuous feed and stops the
 forward shooter command; Back takes priority and closes the gate if reversing.
 
-A/B/X use the currently selected shooter preset. Motors run at open-loop power, with the faster
+A/B use the currently selected shooter preset. Motors run at open-loop power, with the faster
 wheel's power trimmed to reduce the RPM difference. Max-power mode runs both at full power for two
 seconds, then keeps the slower wheel at full power and trims the faster one. Feeding still waits
 until both measured speeds meet the readiness threshold and are close together. The other presets
 approximate power as the selected RPM divided by the 6000 RPM reference; actual RPM may differ.
 Gamepad 2 D-pad manual intake cancels an active timed feed. Gamepad 1 triggers
-are ignored while a Gamepad 2 feed is requested or active. Y uses the same selected mode for
-continuous feed. Flower mode
+are ignored while a Gamepad 2 feed is requested or active. Flower mode
 commands the slide and turret to their Flower targets. If the Flower lockout is enabled, hold
 Gamepad 1 Start to override it; otherwise Flower mode is available at any time.
 While Flower mode is on, D-pad up/down select the 2000/1000 RPM shooter target and start the
-flywheels; A/B/X feed the selected target and Y feeds continuously. D-pad up/down no longer run the
+flywheels; A/B feed the selected target. D-pad up/down no longer run the
 intake in Flower mode.
 
 By default, the Limelight aims the turret and the bumpers allow manual turret jog. With
@@ -80,7 +80,7 @@ turret jog.
 
 ## Gamepad 2 left-trigger layer
 
-This layer activates when Gamepad 2's left trigger is **over 50%**. Base-layer face buttons and
+This layer activates when Gamepad 2's left trigger is **over 50%**. Base-layer feed buttons and
 intake/ramp/Flower D-pad actions are ignored while it is active. Back still works. Turret bumpers
 are disabled while chassis Limelight aiming is enabled.
 
@@ -107,7 +107,9 @@ calibrated range uses the nearest endpoint. D-pad down selects max power. The re
 value is an open-loop reference; feeding still waits for the existing measured-RPM readiness check.
 After a successful TA preset, the gate stays open through feed sequences and manual gate commands;
 Gamepad 2 Back stops the shooter and closes the gate. The preset remains selected if the tag is
-lost, and A/B/X and Y can still request a feed. When both wheels meet the RPM readiness and matching
+lost, and A/B can still request a feed. Square and Triangle adjust the TA multiplier in either
+layer; it starts at 1.00 and applies immediately to an active TA preset and to future selections.
+Shooter power is capped at full power. When both wheels meet the RPM readiness and matching
 checks, the Driver Station shows `READY TO SHOOT (wheels)`; this indicates wheel readiness, not
 whether the turret is aimed. Gamepad 1 vibrates each time the gate is commanded open, regardless
 of wheel speed. Gamepad 2 vibrates continuously while a valid alliance tag is visible and stops
