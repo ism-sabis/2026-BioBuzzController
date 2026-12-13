@@ -4,7 +4,14 @@ param(
     [string]$ControlHubAddress = '192.168.43.1:5555',
     [string]$DriverHubSerial,
     [switch]$SkipBuild,
-    [switch]$SkipLaunch
+    [switch]$SkipLaunch,
+    [switch]$QCat,
+    [ValidatePattern('^[A-Za-z0-9_.-]+$')]
+    [string]$QCatPeer = 'lab',
+    [ValidateRange(1, 65535)]
+    [int]$QCatLocalPort = 15555,
+    [string]$QCatPath = (Join-Path $env:LOCALAPPDATA 'Programs\qcat-v0.0.10\qcat.exe'),
+    [string]$QCatConfigDir = (Join-Path $env:USERPROFILE '.config\qcat')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -18,6 +25,9 @@ $relayPid = $null
 $relayProcessStarted = $false
 $relayForwardCreated = $false
 $relayConnectionCreated = $false
+$qcatProcess = $null
+$qcatConnectionCreated = $false
+$qcatTarget = $null
 
 function Get-AdbDeviceRows {
     $lines = & $script:AdbPath devices -l
@@ -94,8 +104,51 @@ try {
 
     Write-Host "Using ADB: $script:AdbPath"
     $deviceRows = Get-AdbDeviceRows
-    $targetSerial = Find-AdbDeviceSerial -Rows $deviceRows `
-        -DevicePattern '(?:model:Control_Hub|product:ch_v1_box)'
+    if ($QCat) {
+        if (-not (Test-Path -LiteralPath $QCatPath -PathType Leaf)) {
+            throw "QCat executable not found at '$QCatPath'. Supply -QCatPath."
+        }
+        $qcatTarget = "127.0.0.1:$QCatLocalPort"
+        $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, $QCatLocalPort)
+        try {
+            $listener.Start()
+        } catch {
+            throw "QCat local port $QCatLocalPort is already in use. Stop the existing forward or choose -QCatLocalPort."
+        } finally {
+            $listener.Stop()
+        }
+        $existingQCatRow = $deviceRows | Where-Object { $_ -match ('^\s*' + [regex]::Escape($qcatTarget) + '\s+') }
+        $oldConfig = $env:QCAT_CONFIG_DIR
+        $oldKeyLog = $env:SSLKEYLOGFILE
+        try {
+            $env:QCAT_CONFIG_DIR = $QCatConfigDir
+            $env:SSLKEYLOGFILE = $null
+            Write-Host "Starting QCat forward through $QCatPeer to $ControlHubAddress ..."
+            $qcatProcess = Start-Process -FilePath $QCatPath -ArgumentList @('forward', $QCatPeer, "${QCatLocalPort}:$ControlHubAddress") -WindowStyle Hidden -PassThru
+        } finally {
+            $env:QCAT_CONFIG_DIR = $oldConfig
+            $env:SSLKEYLOGFILE = $oldKeyLog
+        }
+        $qcatConnectionCreated = -not $existingQCatRow
+        for ($attempt = 0; $attempt -lt 20; $attempt++) {
+            if ($qcatProcess.HasExited) { throw 'QCat exited before the Control Hub was connected. Check the peer, server ACL, and QCat setup.' }
+            $connectOutput = & $script:AdbPath connect $qcatTarget 2>&1
+            $deviceRows = Get-AdbDeviceRows
+            $escapedTarget = [regex]::Escape($qcatTarget)
+            $qcatRow = $deviceRows | Where-Object {
+                $_ -match ('^\s*' + $escapedTarget + '\s+device\s+.*(?:model:Control_Hub|product:ch_v1_box)')
+            } | Select-Object -First 1
+            if ($qcatRow) {
+                $targetSerial = $qcatTarget
+                break
+            }
+            Start-Sleep -Milliseconds 500
+        }
+        if (-not $targetSerial) { throw "QCat did not connect to a verified Control Hub at $qcatTarget. Check the peer and server ACL." }
+    } else {
+        $targetSerial = Find-AdbDeviceSerial -Rows $deviceRows `
+            -DevicePattern '(?:model:Control_Hub|product:ch_v1_box)'
+    }
 
     if (-not $targetSerial) {
         Write-Host "Trying Control Hub at $ControlHubAddress ..."
@@ -255,4 +308,10 @@ try {
     Write-Host "Deployment complete. APK: $apkPath"
 } finally {
     Remove-TemporaryRelay
+    if ($qcatConnectionCreated -and $qcatTarget) {
+        & $script:AdbPath disconnect $qcatTarget *> $null
+    }
+    if ($qcatProcess -and -not $qcatProcess.HasExited) {
+        Stop-Process -Id $qcatProcess.Id -ErrorAction SilentlyContinue
+    }
 }

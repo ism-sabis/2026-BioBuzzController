@@ -193,15 +193,10 @@ public class RobotTuning extends OpMode {
                 RobotConfig.TURRET_PROFILE_BRAKE_ACCEL_DEG_PER_SEC_SQ);
         telemetry.addData("Hood position", "%.4f (RobotConfig.HOOD_POSITION = %.4f)",
                 hoodPosition, RobotConfig.HOOD_POSITION);
-        telemetry.addData("Shooter RPM R/L", "%.0f / %.0f, target %.0f (ready=%s)",
+        telemetry.addData("Shooter RPM R/L", "%.0f / %.0f, reference %.0f (ready=%s)",
                 shooter.rightRpm(), shooter.leftRpm(), shooter.selectedTargetRpm(), shooter.ready());
-        if (shooter.velocityTargetsActive()) {
-            telemetry.addData("Shooter targets R/L", "%.0f / %.0f RPM",
-                    shooter.rightTargetRpm(), shooter.leftTargetRpm());
-            telemetry.addData("Shooter errors R/L", "%+.0f / %+.0f RPM",
-                    shooter.rightTargetRpm() - shooter.rightRpm(),
-                    shooter.leftTargetRpm() - shooter.leftRpm());
-        }
+        telemetry.addData("Shooter power R/L", "%.2f / %.2f",
+                robot.shooterRight.getPower(), robot.shooterLeft.getPower());
         telemetry.addData("Ramp servo positions", "L %.3f / R %.3f",
                 rampLeftPosition, rampRightPosition);
         telemetry.addData("Ramp travel", "%.1f%% (0%% stow, 100%% level)", rampTravel * 100.0);
@@ -340,6 +335,7 @@ public class RobotTuning extends OpMode {
     }
 
     private void updateRampPositions() {
+        if (robot.rampLeft == null || robot.rampRight == null) return;
         rampLeftPosition = interpolate(RobotConfig.RAMP_LEFT_STOW,
                 RobotConfig.RAMP_LEFT_LEVEL, rampTravel);
         rampRightPosition = interpolate(RobotConfig.RAMP_RIGHT_STOW,

@@ -41,7 +41,8 @@ public class EncoderCheck extends OpMode {
                 hardwareMap.get(DcMotorEx.class, "backLeft"),
                 hardwareMap.get(DcMotorEx.class, "intake"),
                 hardwareMap.get(DcMotorEx.class, "shooterLeft"),
-                hardwareMap.get(DcMotorEx.class, "backboardSlide"),
+                RobotConfig.BACKBOARD_ENABLED
+                        ? hardwareMap.get(DcMotorEx.class, "backboardSlide") : null,
                 hardwareMap.get(DcMotorEx.class, "shooterRight"),
                 hardwareMap.get(DcMotorEx.class, "backRight"),
                 hardwareMap.get(DcMotorEx.class, "frontRight")
@@ -53,12 +54,13 @@ public class EncoderCheck extends OpMode {
         motors[1].setDirection(DcMotor.Direction.REVERSE);
         motors[2].setDirection(DcMotor.Direction.FORWARD);
         motors[3].setDirection(DcMotor.Direction.REVERSE);
-        motors[4].setDirection(DcMotor.Direction.REVERSE);
+        if (motors[4] != null) motors[4].setDirection(DcMotor.Direction.REVERSE);
         motors[5].setDirection(DcMotor.Direction.FORWARD);
         motors[6].setDirection(DcMotor.Direction.REVERSE);
         motors[7].setDirection(DcMotor.Direction.REVERSE);
 
         for (DcMotorEx motor : motors) {
+            if (motor == null) continue;
             motor.setPower(0.0);
             motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
             motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
@@ -108,7 +110,8 @@ public class EncoderCheck extends OpMode {
                 motors[6].getCurrentPosition());
         telemetry.addData("Intake / shooterLeft", "%d / %d", motors[2].getCurrentPosition(),
                 motors[3].getCurrentPosition());
-        telemetry.addData("Slide / shooterRight", "%d / %d", motors[4].getCurrentPosition(),
+        telemetry.addData("Slide / shooterRight", "%s / %d",
+                motors[4] == null ? "disabled" : Integer.toString(motors[4].getCurrentPosition()),
                 motors[5].getCurrentPosition());
         telemetry.update();
     }
@@ -116,11 +119,16 @@ public class EncoderCheck extends OpMode {
     @Override
     public void stop() {
         if (motors != null) {
-            for (DcMotorEx motor : motors) motor.setPower(0.0);
+            for (DcMotorEx motor : motors) if (motor != null) motor.setPower(0.0);
         }
     }
 
     private void beginPulse() {
+        if (motors[selected] == null) {
+            lastTested = NAMES[selected];
+            lastResult = "Disabled";
+            return;
+        }
         pulseMotor = selected;
         pulseStartTicks = motors[pulseMotor].getCurrentPosition();
         pulseEndsAt = System.nanoTime() + PULSE_DURATION_NANOS;

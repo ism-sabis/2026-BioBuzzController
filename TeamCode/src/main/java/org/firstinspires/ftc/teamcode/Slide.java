@@ -21,7 +21,7 @@ public final class Slide {
     }
 
     public int position() {
-        return robot.backboardSlide.getCurrentPosition();
+        return robot.backboardSlide == null ? 0 : robot.backboardSlide.getCurrentPosition();
     }
 
     public int target() {
@@ -37,6 +37,7 @@ public final class Slide {
     }
 
     public String zeroPowerBehavior() {
+        if (robot.backboardSlide == null) return "disabled";
         return zeroPowerBehavior == null ? "unknown" : zeroPowerBehavior.toString();
     }
 
@@ -52,11 +53,13 @@ public final class Slide {
     }
 
     public void setTarget(int ticks) {
+        if (robot.backboardSlide == null) return;
         targetTicks = clampTicks(ticks);
     }
 
     /** Moves by stick (+ extends) inside the soft limits and rebases the target to its position. */
     public void manual(double stick) {
+        if (robot.backboardSlide == null) return;
         clearStall();
         int ticks = position();
         targetTicks = clampTicks(ticks);
@@ -73,6 +76,7 @@ public final class Slide {
 
     /** Drives toward the target. Call every loop in which manual() is not called. */
     public void update() {
+        if (robot.backboardSlide == null) return;
         int ticks = position();
         updateZeroPowerBehavior(ticks);
         double error = clampTicks(targetTicks) - ticks;
@@ -127,6 +131,7 @@ public final class Slide {
     }
 
     public void stop() {
+        if (robot.backboardSlide == null) return;
         clearStall();
         updateZeroPowerBehavior(position());
         lastPowerRequest = 0.0;
@@ -138,6 +143,7 @@ public final class Slide {
      * brake only near the raised end.
      */
     private void updateZeroPowerBehavior(int ticks) {
+        if (robot.backboardSlide == null) return;
         int engageTicks = Math.max(0, Math.min(RobotConfig.SLIDE_MAX_TICKS,
                 RobotConfig.SLIDE_BRAKE_ENGAGE_TICKS));
         int releaseTicks = Math.max(0, Math.min(engageTicks,

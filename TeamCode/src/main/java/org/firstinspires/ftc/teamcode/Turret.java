@@ -78,6 +78,10 @@ public final class Turret {
     private int fieldTargetId = -1;
     private int fieldTargetMemoryKey = Integer.MIN_VALUE;
     private boolean fieldTargetValid;
+    private boolean headingTargetValid;
+    private double seenHeadingRadians;
+    private double seenTurretDegrees;
+    private long headingTargetObservedNanos;
     private int activeTagMin = Integer.MIN_VALUE;
     private int activeTagMax = Integer.MIN_VALUE;
 
@@ -270,6 +274,7 @@ public final class Turret {
             boolean fieldAimEnabled, boolean commandTurret) {
         if (minTagId != activeTagMin || maxTagId != activeTagMax) {
             fieldTargetValid = false;
+            headingTargetValid = false;
             fieldTargetId = -1;
             fieldTargetMemoryKey = Integer.MIN_VALUE;
             activeTagMin = minTagId;
@@ -323,8 +328,21 @@ public final class Turret {
             return;
         }
         if (fieldAimEnabled && fieldPose != null) {
-            rememberFieldTarget(target.firstMemoryTag, target.secondMemoryTag, target.memoryKey,
-                    fieldPose);
+            if (fieldTargetValid && fieldTargetMemoryKey != target.memoryKey) {
+                fieldTargetValid = false;
+            }
+            if (!rememberFieldTarget(target.firstMemoryTag, target.secondMemoryTag,
+                    target.memoryKey, fieldPose)) {
+                fieldTargetValid = false;
+            }
+            double heading = fieldPose.headingRadians();
+            double turretAngle = degrees();
+            headingTargetValid = Double.isFinite(heading) && Double.isFinite(turretAngle);
+            if (headingTargetValid) {
+                seenHeadingRadians = heading;
+                seenTurretDegrees = turretAngle;
+                headingTargetObservedNanos = System.nanoTime();
+            }
         }
         tagVisible = true;
         lastTagId = target.representativeTag.getFiducialId();
@@ -504,6 +522,25 @@ public final class Turret {
                 return;
             }
         }
+        boolean headingRecent = headingTargetValid && (maxDropoutSeconds == 0.0
+                || (System.nanoTime() - headingTargetObservedNanos)
+                <= maxDropoutSeconds * 1.0e9);
+        if (fieldAimEnabled && fieldPose != null && headingRecent) {
+            double headingDelta = fieldPose.headingRadians() - seenHeadingRadians;
+            if (Double.isFinite(headingDelta)) {
+                double bearing = seenTurretDegrees - Math.toDegrees(
+                        Math.atan2(Math.sin(headingDelta), Math.cos(headingDelta)));
+                manualPowerActive = false;
+                if (limelightPowerActive) profileInitialized = false;
+                limelightPowerActive = false;
+                fieldPredictionActive = true;
+                targetDegrees = TurretMath.nearestBearingTarget(bearing, degrees(),
+                        RobotConfig.TURRET_MIN_DEGREES, RobotConfig.TURRET_MAX_DEGREES);
+                lastPowerRequest = 0.0;
+                limelightStatus = reason + "; predicting from heading only";
+                return;
+            }
+        }
         if (fieldTargetValid && !targetRecent) {
             fieldTargetValid = false;
             fieldTargetId = -1;
@@ -515,10 +552,10 @@ public final class Turret {
     }
 
     /** Converts camera-relative tag position into the start-pose field frame. */
-    private void rememberFieldTarget(LLResultTypes.FiducialResult firstTag,
+    private boolean rememberFieldTarget(LLResultTypes.FiducialResult firstTag,
             LLResultTypes.FiducialResult secondTag, int memoryKey, FieldPoseEstimator fieldPose) {
         Pose3D targetPose = firstTag.getTargetPoseCameraSpace();
-        if (targetPose == null) return;
+        if (targetPose == null) return false;
         Position cameraTarget = targetPose.getPosition().toUnit(DistanceUnit.INCH);
         double targetCameraX = cameraTarget.x;
         double targetCameraY = cameraTarget.y;
@@ -542,7 +579,7 @@ public final class Turret {
         if (!Double.isFinite(cameraRange) || targetForward <= 0.0
                 || cameraRange < RobotConfig.LIMELIGHT_FIELD_TARGET_MIN_RANGE_INCHES
                 || cameraRange > RobotConfig.LIMELIGHT_FIELD_TARGET_MAX_RANGE_INCHES) {
-            return;
+            return false;
         }
 
         // Turret-angle positive is clockwise; IMU-positive and camera yaw are counterclockwise.
@@ -574,6 +611,7 @@ public final class Turret {
         fieldTargetMemoryKey = memoryKey;
         fieldTargetValid = Double.isFinite(fieldTargetX) && Double.isFinite(fieldTargetY);
         fieldTargetObservedNanos = System.nanoTime();
+        return fieldTargetValid;
     }
 
     /** Calculates the turret-relative bearing to the last field target using the current pose. */
@@ -689,16 +727,21 @@ public final class Turret {
         }
 
         double maxPower = Math.max(0.0, Math.min(1.0, RobotConfig.TURRET_MAX_POWER));
+        if (fieldPredictionActive) {
+            maxPower = Math.min(maxPower, Math.abs(RobotConfig.FIELD_AIM_MAX_POWER));
+        }
         double finalError = targetDegrees - current;
         double feedforward = profileVelocityDegreesPerSecond / maxVelocity * maxPower;
         // If inertia carries the turret past its target, the motion profile can still be moving
         // toward the old target. Do not let that stale feedforward cancel the position correction.
         if (feedforward * finalError <= 0.0) feedforward = 0.0;
         double profileError = profilePositionDegrees - current;
-        double power = feedforward + profileError * RobotConfig.TURRET_KP;
+        double power = fieldPredictionActive
+                ? finalError * RobotConfig.FIELD_AIM_POWER_PER_DEGREE
+                : feedforward + profileError * RobotConfig.TURRET_KP;
         power = Math.max(-maxPower, Math.min(maxPower, power));
 
-        boolean homeHoldActive = Math.abs(targetDegrees) <= 0.01
+        boolean homeHoldActive = !fieldPredictionActive && Math.abs(targetDegrees) <= 0.01
                 && Math.abs(profileVelocityDegreesPerSecond) <= 1.0
                 && Math.abs(finalError) <= RobotConfig.TURRET_HOME_HOLD_RANGE_DEGREES;
         if (homeHoldActive) {
@@ -722,7 +765,9 @@ public final class Turret {
             profileVelocityDegreesPerSecond = 0.0;
             power = 0.0;
         } else if (Math.abs(finalError) > Math.abs(RobotConfig.TURRET_TOLERANCE_DEGREES)) {
-            double floor = Math.min(Math.abs(RobotConfig.TURRET_MIN_POWER), maxPower);
+            double floor = Math.min(Math.abs(fieldPredictionActive
+                    ? RobotConfig.LIMELIGHT_DIRECT_MIN_POWER : RobotConfig.TURRET_MIN_POWER),
+                    maxPower);
             if (Math.abs(power) < floor) {
                 power = Math.copySign(floor, power == 0.0 ? finalError : power);
             }

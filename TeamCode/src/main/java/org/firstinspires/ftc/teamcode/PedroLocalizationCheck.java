@@ -26,7 +26,7 @@ public final class PedroLocalizationCheck extends LinearOpMode {
     private FieldPoseEstimator imuPoseEstimator;
     private final MotionCalibrationTracker motionTracker = new MotionCalibrationTracker();
     private double drivePowerCap = PedroPathingConfig.CHECK_DRIVE_POWER_DEFAULT;
-    private double leftSidePowerFactor = PedroPathingConfig.CHECK_LEFT_SIDE_POWER_FACTOR_DEFAULT;
+    private double rightSidePowerFactor = PedroPathingConfig.CHECK_RIGHT_SIDE_POWER_FACTOR_DEFAULT;
     private boolean imuHeadingHoldEnabled = true;
     private boolean previousHeadingHoldToggle;
     private boolean headingHoldLocked;
@@ -110,8 +110,8 @@ public final class PedroLocalizationCheck extends LinearOpMode {
                 boolean straightDrive = forward != 0.0 && strafe == 0.0 && manualTurn == 0.0;
                 double[] powers = MecanumMath.wheelPowers(forward, strafe, turn);
                 if (straightDrive) {
-                    powers[0] *= leftSidePowerFactor;
-                    powers[2] *= leftSidePowerFactor;
+                    powers[1] *= rightSidePowerFactor;
+                    powers[3] *= rightSidePowerFactor;
                 }
                 double driveScale = gamepad1.left_bumper
                         ? Math.min(drivePowerCap, PedroPathingConfig.CHECK_DRIVE_POWER_SLOW_OVERRIDE)
@@ -183,13 +183,13 @@ public final class PedroLocalizationCheck extends LinearOpMode {
                                         Math.toDegrees(headingHoldTargetRadians),
                                         headingHoldCorrection)
                                 : "");
-                telemetry.addData("Left side trim", "x %.3f (%d%% reduction)%s",
-                        leftSidePowerFactor,
-                        (int) Math.round((1.0 - leftSidePowerFactor) * 100.0),
+                telemetry.addData("Right side trim", "x %.3f (%d%% reduction)%s",
+                        rightSidePowerFactor,
+                        (int) Math.round((1.0 - rightSidePowerFactor) * 100.0),
                         straightDrive ? " ACTIVE" : " (straight only)");
                 telemetry.addLine("D-pad up/down adjusts power 5%; hold L3 for 1%; Share/Back resets to 15%.");
-                telemetry.addLine("Hold R1 + D-pad left/right to reduce/increase left factor by 0.01; hold L3 for 0.005.");
-                telemetry.addLine("Options + Triangle resets left factor to 0.950.");
+                telemetry.addLine("Hold R1 + D-pad left/right to reduce/increase right factor by 0.01; hold L3 for 0.005.");
+                telemetry.addLine("Options + Triangle resets right factor to 0.950.");
                 telemetry.addLine("Power range is 5-100%; high power can cause wheel slip and spoil distance readings.");
                 telemetry.addLine("Hold Gamepad 1 LB to temporarily cap power at 8%.");
                 telemetry.addLine("R3 toggles IMU heading hold for translation; right-stick X turns manually.");
@@ -214,8 +214,8 @@ public final class PedroLocalizationCheck extends LinearOpMode {
                 ? PedroPathingConfig.CHECK_DRIVE_POWER_FINE_STEP
                 : PedroPathingConfig.CHECK_DRIVE_POWER_STEP;
         double trimStep = gamepad1.left_stick_button
-                ? PedroPathingConfig.CHECK_LEFT_SIDE_POWER_FACTOR_FINE_STEP
-                : PedroPathingConfig.CHECK_LEFT_SIDE_POWER_FACTOR_STEP;
+                ? PedroPathingConfig.CHECK_RIGHT_SIDE_POWER_FACTOR_FINE_STEP
+                : PedroPathingConfig.CHECK_RIGHT_SIDE_POWER_FACTOR_STEP;
 
         if (powerUp && !previousPowerUp) {
             drivePowerCap = Math.min(PedroPathingConfig.CHECK_DRIVE_POWER_MAX,
@@ -229,15 +229,15 @@ public final class PedroLocalizationCheck extends LinearOpMode {
             drivePowerCap = PedroPathingConfig.CHECK_DRIVE_POWER_DEFAULT;
         }
         if (trimDecrease && !previousTrimDecrease) {
-            leftSidePowerFactor = Math.max(PedroPathingConfig.CHECK_LEFT_SIDE_POWER_FACTOR_MIN,
-                    leftSidePowerFactor - trimStep);
+            rightSidePowerFactor = Math.max(PedroPathingConfig.CHECK_RIGHT_SIDE_POWER_FACTOR_MIN,
+                    rightSidePowerFactor - trimStep);
         }
         if (trimIncrease && !previousTrimIncrease) {
-            leftSidePowerFactor = Math.min(PedroPathingConfig.CHECK_LEFT_SIDE_POWER_FACTOR_MAX,
-                    leftSidePowerFactor + trimStep);
+            rightSidePowerFactor = Math.min(PedroPathingConfig.CHECK_RIGHT_SIDE_POWER_FACTOR_MAX,
+                    rightSidePowerFactor + trimStep);
         }
         if (trimReset && !previousTrimReset) {
-            leftSidePowerFactor = PedroPathingConfig.CHECK_LEFT_SIDE_POWER_FACTOR_DEFAULT;
+            rightSidePowerFactor = PedroPathingConfig.CHECK_RIGHT_SIDE_POWER_FACTOR_DEFAULT;
         }
         if (headingHoldToggle && !previousHeadingHoldToggle) {
             imuHeadingHoldEnabled = !imuHeadingHoldEnabled;

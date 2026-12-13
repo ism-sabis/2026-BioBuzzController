@@ -63,11 +63,12 @@ public final class RobotHardware {
         intake = find(hardwareMap, DcMotorEx.class, "intake");
         turretServo = find(hardwareMap, CRServo.class, "turretServo");
         turretAngle = find(hardwareMap, AnalogInput.class, "turretAngle");
-        backboardSlide = find(hardwareMap, DcMotorEx.class, "backboardSlide");
+        backboardSlide = RobotConfig.BACKBOARD_ENABLED
+                ? find(hardwareMap, DcMotorEx.class, "backboardSlide") : null;
         shooterRight = find(hardwareMap, DcMotorEx.class, "shooterRight");
         shooterLeft = find(hardwareMap, DcMotorEx.class, "shooterLeft");
-        rampLeft = find(hardwareMap, Servo.class, "rampLeft");
-        rampRight = find(hardwareMap, Servo.class, "rampRight");
+        rampLeft = RobotConfig.RAMP_ENABLED ? find(hardwareMap, Servo.class, "rampLeft") : null;
+        rampRight = RobotConfig.RAMP_ENABLED ? find(hardwareMap, Servo.class, "rampRight") : null;
         launcherGate = find(hardwareMap, Servo.class, "launcherGate");
         hood = find(hardwareMap, Servo.class, "hood");
         odometryLeft = find(hardwareMap, DigitalChannel.class, "odometryLeft");
@@ -117,24 +118,26 @@ public final class RobotHardware {
         backRight.setDirection(DcMotor.Direction.REVERSE);
         // The raised elevator moves downward under positive power with the default direction.
         // Reverse it so positive joystick input and encoder ticks mean upward extension.
-        backboardSlide.setDirection(DcMotor.Direction.REVERSE);
+        if (backboardSlide != null) backboardSlide.setDirection(DcMotor.Direction.REVERSE);
         for (DcMotorEx motor : new DcMotorEx[] {frontLeft, frontRight, backLeft, backRight}) {
             motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
             motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         }
         intake.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
 
-        zeroedThisInit = !mechanismsZeroed;
-        if (zeroedThisInit) rezeroMechanisms();
-        else backboardSlide.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        backboardSlide.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        if (backboardSlide != null) {
+            zeroedThisInit = !mechanismsZeroed;
+            if (zeroedThisInit) rezeroMechanisms();
+            else backboardSlide.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+            backboardSlide.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        }
 
         turretServo.setDirection(DcMotorSimple.Direction.FORWARD);
         turretServo.setPower(0.0);
         shooterRight.setDirection(DcMotorSimple.Direction.REVERSE);
         shooterLeft.setDirection(DcMotorSimple.Direction.REVERSE);
         for (DcMotorEx motor : new DcMotorEx[] {shooterRight, shooterLeft}) {
-            motor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+            motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
             // The flywheels coast when power is cut; braking wastes spin-up energy.
             motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         }
@@ -147,11 +150,12 @@ public final class RobotHardware {
 
         stopAllMotors();
         // The left positional servo is mounted mirrored relative to the right.
-        rampLeft.setDirection(Servo.Direction.REVERSE);
-        rampLeft.setPosition(Ramp.clamp01(RobotConfig.RAMP_LEFT_STOW));
-        rampRight.setPosition(Ramp.clamp01(RobotConfig.RAMP_RIGHT_STOW));
-        // Start open during INIT; Shooter keeps it open through the active start until a gate
-        // command or feed request takes control.
+        if (rampLeft != null && rampRight != null) {
+            rampLeft.setDirection(Servo.Direction.REVERSE);
+            rampLeft.setPosition(Ramp.clamp01(RobotConfig.RAMP_LEFT_STOW));
+            rampRight.setPosition(Ramp.clamp01(RobotConfig.RAMP_RIGHT_STOW));
+        }
+        // Start open during INIT; each OpMode determines its active-start gate behavior.
         launcherGate.setPosition(Ramp.clamp01(RobotConfig.GATE_OPEN));
         RobotConfig.HOOD_POSITION = RobotConfig.clampHoodPosition(RobotConfig.HOOD_POSITION);
         hood.setPosition(RobotConfig.HOOD_POSITION);
@@ -165,6 +169,7 @@ public final class RobotHardware {
 
     /** Makes the current slide position the new zero. The turret zero is managed by Turret. */
     public void rezeroMechanisms() {
+        if (backboardSlide == null) return;
         resetEncoder(backboardSlide);
         mechanismsZeroed = true;
         zeroedThisInit = true;
@@ -200,7 +205,7 @@ public final class RobotHardware {
         backRight.setPower(0.0);
         intake.setPower(0.0);
         turretServo.setPower(0.0);
-        backboardSlide.setPower(0.0);
+        if (backboardSlide != null) backboardSlide.setPower(0.0);
         shooterRight.setPower(0.0);
         shooterLeft.setPower(0.0);
     }

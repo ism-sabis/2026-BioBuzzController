@@ -8,6 +8,10 @@ package org.firstinspires.ftc.teamcode;
 public final class RobotConfig {
     private RobotConfig() { }
 
+    // Temporary hardware bypasses. Set to true and rebuild when the mechanisms return.
+    public static final boolean BACKBOARD_ENABLED = false;
+    public static final boolean RAMP_ENABLED = false;
+
     // ---- Drive ----
     /** Stick movement smaller than this is ignored so a worn stick does not creep the robot. */
     public static double STICK_DEADBAND = 0.05;
@@ -110,11 +114,11 @@ public final class RobotConfig {
 
     // ---- Limelight aiming (camera is mounted on the turret and turns with it) ----
     /** Direct turret power per degree of Limelight tx; make negative if tracking turns away. */
-    public static double LIMELIGHT_DIRECT_POWER_PER_DEGREE = -0.015;
-    /** Cap keeps the low-friction turret below the previous oscillating output. */
-    public static double LIMELIGHT_DIRECT_MAX_POWER = 0.08;
+    public static double LIMELIGHT_DIRECT_POWER_PER_DEGREE = -0.014;
+    /** Vision output cap; reduce if the turret overshoots or oscillates. */
+    public static double LIMELIGHT_DIRECT_MAX_POWER = 0.10;
     /** Minimum output outside the deadband to overcome the CR servo's command dead zone. */
-    public static double LIMELIGHT_DIRECT_MIN_POWER = 0.05;
+    public static double LIMELIGHT_DIRECT_MIN_POWER = 0.06;
     /** Stop vision-driven movement inside this horizontal camera error. */
     public static double LIMELIGHT_DIRECT_DEADBAND_DEGREES = 1.5;
     /** Fraction of each same-target tx update blended into the filter; lower is smoother. */
@@ -161,9 +165,13 @@ public final class RobotConfig {
     public static double LIMELIGHT_FIELD_TARGET_MAX_RANGE_INCHES = 180.0;
     /** Optional pose-prediction timeout; 0 keeps predicting until a tag returns or HIVE changes. */
     public static double FIELD_AIM_MAX_DROPOUT_SECONDS = 0.0;
+    /** Separate cap for pose/heading prediction after vision is lost. */
+    public static double FIELD_AIM_MAX_POWER = 0.20;
+    /** Direct position correction while predicting a lost target. */
+    public static double FIELD_AIM_POWER_PER_DEGREE = 0.012;
 
     /** Reversible experiment: chassis yaws to Limelight while turret stays at init zero. */
-    public static boolean LIMELIGHT_CHASSIS_AIM_ENABLED = true;
+    public static boolean LIMELIGHT_CHASSIS_AIM_ENABLED = false;
     /** Observed correction: positive camera tx commands counterclockwise chassis turn. */
     public static double LIMELIGHT_CHASSIS_TURN_DIRECTION = -1.0;
     public static double LIMELIGHT_CHASSIS_TURN_PER_DEGREE = 0.020;
@@ -177,7 +185,7 @@ public final class RobotConfig {
     /** Ramp gear driven by the servo's drive gear. */
     public static final int RAMP_DRIVEN_GEAR_TEETH = 48;
     /** Desired movement of the 48-tooth ramp gear from stow to deployed. */
-    public static final double RAMP_TARGET_OUTPUT_DEGREES = 105.0;
+    public static final double RAMP_TARGET_OUTPUT_DEGREES = 115.0;
     /** Nominal full command travel for the new five-turn positional ramp servos. */
     public static final double RAMP_SERVO_RANGE_DEGREES = 1800.0;
     public static double RAMP_LEFT_STOW = 0.0;

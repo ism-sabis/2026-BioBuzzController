@@ -7,6 +7,7 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 @TeleOp(name = "BioBuzz Shot Tuning", group = "BioBuzz Tuning")
 public final class BioBuzzShotTuning extends OpMode {
     private static final double HOOD_STEP = 0.005;
+    private static final double RPM_STEP = 100.0;
 
     private RobotHardware robot;
     private Drive drive;
@@ -14,15 +15,18 @@ public final class BioBuzzShotTuning extends OpMode {
     private Shooter shooter;
     private AllianceSelection.Alliance alliance;
     private double hoodPosition;
+    private double rpmReference;
     private boolean previousDriveY;
     private boolean previousDriveBack;
     private boolean turretManualActive;
     private boolean previousHoodUp;
     private boolean previousHoodDown;
+    private boolean previousRpmUp;
+    private boolean previousRpmDown;
+    private boolean previousShooterToggle;
     private boolean previousShotA;
     private boolean previousShotB;
     private boolean previousShotX;
-    private boolean previousFlowerButton;
     private boolean flowerMode;
     private String aimControlStatus = "initializing";
     private double driveTurnCommand;
@@ -35,8 +39,10 @@ public final class BioBuzzShotTuning extends OpMode {
         drive = new Drive(robot);
         turret = new Turret(robot);
         shooter = new Shooter(robot);
-        shooter.setManualGate(false);
+        shooter.setManualGate(true);
+        robot.launcherGate.setPosition(Ramp.clamp01(RobotConfig.GATE_OPEN));
         hoodPosition = RobotConfig.clampHoodPosition(RobotConfig.HOOD_POSITION);
+        rpmReference = RobotConfig.LAUNCHER_TARGET_RPM * 0.8;
         robot.hood.setPosition(hoodPosition);
         if (robot.limelight != null) {
             robot.limelight.pipelineSwitch(pipelineForAlliance(alliance));
@@ -67,20 +73,13 @@ public final class BioBuzzShotTuning extends OpMode {
         double nowSeconds = getRuntime();
 
         updateHood();
-        updateFlowerMode();
         updateShooter(nowSeconds);
         updateTurret();
         updateDrive();
 
-        shooter.update(nowSeconds);
+        shooter.update(nowSeconds, true);
         applyManualIntake();
         updateTelemetry();
-    }
-
-    private void updateFlowerMode() {
-        boolean flowerPressed = gamepad2.dpad_right;
-        if (flowerPressed && !previousFlowerButton) flowerMode = !flowerMode;
-        previousFlowerButton = flowerPressed;
     }
 
     private void updateTurret() {
@@ -157,8 +156,8 @@ public final class BioBuzzShotTuning extends OpMode {
     }
 
     private void updateHood() {
-        boolean hoodUp = gamepad2.dpad_up;
-        boolean hoodDown = gamepad2.dpad_down;
+        boolean hoodUp = gamepad2.dpad_right;
+        boolean hoodDown = gamepad2.dpad_left;
         if (hoodUp && !previousHoodUp && !hoodDown) {
             setHoodPosition(hoodPosition + HOOD_STEP);
         } else if (hoodDown && !previousHoodDown && !hoodUp) {
@@ -175,46 +174,58 @@ public final class BioBuzzShotTuning extends OpMode {
     }
 
     private void updateShooter(double nowSeconds) {
+        boolean rpmUp = gamepad2.dpad_up;
+        boolean rpmDown = gamepad2.dpad_down;
+        double oldReference = rpmReference;
+        if (rpmUp && !previousRpmUp && !rpmDown) {
+            rpmReference = Math.min(RobotConfig.LAUNCHER_TARGET_RPM, rpmReference + RPM_STEP);
+        } else if (rpmDown && !previousRpmDown && !rpmUp) {
+            rpmReference = Math.max(0.0, rpmReference - RPM_STEP);
+        }
+        previousRpmUp = rpmUp;
+        previousRpmDown = rpmDown;
+
         if (gamepad2.back) {
             shooter.shutDown();
-        } else {
-            if (shooter.isContinuousFeeding() && !gamepad2.y) {
-                shooter.stopContinuousFeed();
+        } else if (gamepad2.y && !previousShooterToggle) {
+            if (shooter.isSpinning()) {
+                shooter.shutDown();
+            } else {
+                shooter.selectTargetRpm(rpmReference, nowSeconds);
             }
-            if (gamepad2.y) {
-                selectMaxPowerIfNeeded(nowSeconds);
-                shooter.startContinuousFeed(nowSeconds);
-            } else if (gamepad2.a && !previousShotA) {
-                selectMaxPowerIfNeeded(nowSeconds);
+        } else {
+            if (rpmReference != oldReference && shooter.isSpinning()) {
+                shooter.selectTargetRpm(rpmReference, nowSeconds);
+            }
+            if (shooter.isSpinning() && gamepad2.a && !previousShotA) {
                 shooter.startFeed(1, nowSeconds);
-            } else if (gamepad2.b && !previousShotB) {
-                selectMaxPowerIfNeeded(nowSeconds);
+            } else if (shooter.isSpinning() && gamepad2.b && !previousShotB) {
                 shooter.startFeed(2, nowSeconds);
-            } else if (gamepad2.x && !previousShotX) {
-                selectMaxPowerIfNeeded(nowSeconds);
+            } else if (shooter.isSpinning() && gamepad2.x && !previousShotX) {
                 shooter.startFeed(3, nowSeconds);
             }
         }
+        previousShooterToggle = gamepad2.y;
         previousShotA = gamepad2.a;
         previousShotB = gamepad2.b;
         previousShotX = gamepad2.x;
     }
 
-    private void selectMaxPowerIfNeeded(double nowSeconds) {
-        if (!shooter.isMaxPowerMode()) shooter.selectMaxPower(nowSeconds);
-    }
-
     private void applyManualIntake() {
+        if (gamepad2.back) {
+            robot.intake.setPower(0.0);
+            return;
+        }
         if (shooter.isContinuousFeeding() || shooter.feedState() != FeedSequencer.State.IDLE) {
             return;
         }
-        double intake = MecanumMath.deadband(gamepad2.right_trigger - gamepad2.left_trigger,
+        double intake = MecanumMath.deadband(gamepad2.left_trigger - gamepad2.right_trigger,
                 RobotConfig.STICK_DEADBAND);
         robot.intake.setPower(intake * RobotConfig.INTAKE_POWER);
     }
 
     private void updateTelemetry() {
-        telemetry.addData("Code version", "Dec 11 - RPM loop; TA hood 1 pt");
+        telemetry.addData("Code version", "Dec 12 - paired shot calibration");
         telemetry.addData("Alliance / drive", "%s / %s-centric", alliance,
                 drive.isFieldCentric() ? "field" : "robot");
         telemetry.addData("Aim control", "%s / chassis turn %+.2f", aimControlStatus,
@@ -229,47 +240,36 @@ public final class BioBuzzShotTuning extends OpMode {
         telemetry.addData("Limelight ta", robot.limelight == null ? "not configured"
                 : turret.tagVisible() ? "%.6f (current)" : "%.6f (last seen; target lost)",
                 turret.lastTargetArea());
-        telemetry.addData("TA hood estimate", robot.limelight == null ? "not configured"
-                : "%.4f from ta %.6f (%d points; estimate only, %s)",
-                HoodTargetAreaModel.hoodPositionForTargetArea(turret.lastTargetArea()),
-                turret.lastTargetArea(), HoodTargetAreaModel.calibrationPointCount(),
-                turret.tagVisible() ? "current" : "last seen");
+        if (robot.limelight != null && turret.tagVisible()) {
+            double shotTa = turret.lastTargetArea();
+            double[] shotEstimate = ShotCalibrationModel.estimate(shotTa);
+            telemetry.addData("Paired shot estimate", "hood %.3f / RPM ref %.0f (%s; %d points)",
+                    shotEstimate[0], shotEstimate[1],
+                    ShotCalibrationModel.withinRange(shotTa) ? "interpolated" : "nearest endpoint",
+                    ShotCalibrationModel.pointCount());
+        } else {
+            telemetry.addData("Paired shot estimate", "waiting for visible tag");
+        }
         telemetry.addData("Limelight tx", robot.limelight == null ? "not configured"
                 : turret.tagVisible() ? "%.2f filtered / %.2f raw"
                         : "%.2f filtered / %.2f raw (last seen)",
                 turret.lastTx(), turret.lastRawTx());
         telemetry.addData("Hood position", "%.4f (range %.2f-%.2f)", hoodPosition,
                 RobotConfig.HOOD_MIN_POSITION, RobotConfig.HOOD_MAX_POSITION);
-        telemetry.addData("Shooter RPM R/L", "%.0f / %.0f (%s %.0f, ready=%s)",
-                shooter.rightRpm(), shooter.leftRpm(),
-                shooter.isMaxPowerMode() ? "MAX RPM" : "target RPM",
-                shooter.selectedTargetRpm(), shooter.ready());
-        if (shooter.isMaxPowerMode()) {
-            telemetry.addData("Shooter RPM sync", "slower %s | R-L %+.0f RPM",
-                    shooter.maxPowerSlowerMotor(), shooter.rightRpm() - shooter.leftRpm());
-        } else {
-            telemetry.addData("Shooter power R/L", "%.2f / %.2f",
-                    robot.shooterRight.getPower(), robot.shooterLeft.getPower());
-        }
-        if (shooter.velocityTargetsActive()) {
-            telemetry.addData("Shooter targets R/L", "%.0f / %.0f RPM",
-                    shooter.rightTargetRpm(), shooter.leftTargetRpm());
-            telemetry.addData("Shooter errors R/L", "%+.0f / %+.0f RPM",
-                    shooter.rightTargetRpm() - shooter.rightRpm(),
-                    shooter.leftTargetRpm() - shooter.leftRpm());
-        } else if (shooter.isMaxPowerMode() && shooter.isSpinning()) {
-            telemetry.addLine("Shooter RPM loop: measuring both wheels at full power");
-        }
+        telemetry.addData("Shooter RPM R/L", "%.0f / %.0f (reference %.0f, ready=%s)",
+                shooter.rightRpm(), shooter.leftRpm(), rpmReference, shooter.ready());
+        telemetry.addData("Shooter power R/L", "%.2f / %.2f",
+                robot.shooterRight.getPower(), robot.shooterLeft.getPower());
         telemetry.addData("Shooter / intake", "%s / %.2f power",
                 shooter.isSpinning() ? "spinning" : "stopped", robot.intake.getPower());
-        telemetry.addData("Controls", "G1 sticks drive; G2 dpad hood, right toggles Flower");
+        telemetry.addData("Controls", "G1 drive; G2 D-pad up/down RPM, right/left hood");
         telemetry.addLine("Turret bumpers work only with chassis Limelight aim disabled.");
-        telemetry.addLine("G2 triggers intake/outtake; A/B/X feed 1/2/3; hold Y feeds; Back stops");
+        telemetry.addLine("G2 LT intake, RT outtake; Y shooter toggle; A/B/X feed; Back stops");
         telemetry.update();
     }
 
     private void showInitTelemetry() {
-        telemetry.addData("Code version", "Dec 11 - RPM loop; TA hood 1 pt");
+        telemetry.addData("Code version", "Dec 12 - paired shot calibration");
         telemetry.addLine("G1 D-pad left/right selects alliance; start facing midfield.");
         telemetry.addData("Alliance", alliance);
         telemetry.addData("Aim mode", RobotConfig.LIMELIGHT_CHASSIS_AIM_ENABLED

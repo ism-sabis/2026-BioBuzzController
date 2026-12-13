@@ -1,6 +1,6 @@
 package org.firstinspires.ftc.teamcode;
 
-/** Paired RPM-controlled shooter wheels, gate, and intake feed sequence. */
+/** Paired power-controlled shooter wheels, gate, and intake feed sequence. */
 public final class Shooter {
     private final RobotHardware robot;
     private final FeedSequencer feed = new FeedSequencer();
@@ -13,11 +13,8 @@ public final class Shooter {
     private double maxPowerReferenceRpm;
     private double maxPowerRightCaptureRpmSum;
     private double maxPowerLeftCaptureRpmSum;
-    private double rightVelocityTargetRpm;
-    private double leftVelocityTargetRpm;
     private int maxPowerCaptureSamples;
     private boolean maxPowerTargetInitialized;
-    private boolean velocityTargetsActive;
     private boolean maxPowerRightIsSlower;
     private double spinStartedSeconds = Double.NaN;
     private double spinupElapsedSeconds;
@@ -76,7 +73,6 @@ public final class Shooter {
         maxPowerReferenceRpm = 0.0;
         if (targetChanged || !spinning) {
             selectedTargetRpm = nextTarget;
-            velocityTargetsActive = false;
             spinning = true;
             spinStartedSeconds = nowSeconds;
             spinupElapsedSeconds = 0.0;
@@ -89,7 +85,7 @@ public final class Shooter {
         }
     }
 
-    /** Measures full-power speed, then runs both wheels under velocity control at a shared RPM. */
+    /** Runs at full power, trimming the faster wheel to keep the wheels together. */
     public void selectMaxPower(double nowSeconds) {
         if (maxPowerMode && spinning) return;
         maxPowerMode = true;
@@ -97,7 +93,6 @@ public final class Shooter {
         spinning = true;
         spinStartedSeconds = nowSeconds;
         spinupElapsedSeconds = 0.0;
-        velocityTargetsActive = false;
         if (!feed.isIdle()) {
             boolean gateWasOpen = gateOpen();
             feed.cancel();
@@ -121,10 +116,9 @@ public final class Shooter {
         spinning = false;
         spinStartedSeconds = Double.NaN;
         spinupElapsedSeconds = 0.0;
-        velocityTargetsActive = false;
     }
 
-    /** Velocity-control entry point for the separate BioBuzz Tuning OpMode. */
+    /** Shooter entry point for the separate BioBuzz Tuning OpMode. */
     public void setSpinning(boolean on) {
         if (on) {
             maxPowerMode = false;
@@ -140,7 +134,6 @@ public final class Shooter {
             spinning = false;
             spinStartedSeconds = Double.NaN;
             spinupElapsedSeconds = 0.0;
-            velocityTargetsActive = false;
         }
     }
 
@@ -150,18 +143,6 @@ public final class Shooter {
 
     public double selectedTargetRpm() {
         return selectedTargetRpm;
-    }
-
-    public boolean velocityTargetsActive() {
-        return velocityTargetsActive;
-    }
-
-    public double rightTargetRpm() {
-        return rightVelocityTargetRpm;
-    }
-
-    public double leftTargetRpm() {
-        return leftVelocityTargetRpm;
     }
 
     public boolean isMaxPowerMode() {
@@ -228,6 +209,18 @@ public final class Shooter {
 
     /** Call once per loop; the gate and intake remain closed until both wheels are ready. */
     public void update(double nowSeconds) {
+        update(nowSeconds, false);
+    }
+
+    /** Allows a tuning OpMode to keep the physical gate open throughout its loop. */
+    public void update(double nowSeconds, boolean forceGateOpen) {
+        update(nowSeconds, forceGateOpen, RobotConfig.FEED_OPEN_SECONDS,
+                RobotConfig.FEED_GAP_SECONDS);
+    }
+
+    /** Updates a feed using the caller's pulse timings. */
+    public void update(double nowSeconds, boolean forceGateOpen,
+                       double feedOpenSeconds, double feedGapSeconds) {
         if (spinning) {
             if (Double.isNaN(spinStartedSeconds)) spinStartedSeconds = nowSeconds;
             spinupElapsedSeconds = Math.max(0.0, nowSeconds - spinStartedSeconds);
@@ -247,21 +240,20 @@ public final class Shooter {
                     }
                 } else {
                     initializeMaxPowerTarget(right, left);
-                    applyVelocityControl(maxPowerReferenceRpm, right, left);
+                    applySynchronizedPower(1.0, right, left);
                 }
             } else {
-                applyVelocityControl(selectedTargetRpm, right, left);
+                double nominalRpm = Math.max(1.0, RobotConfig.LAUNCHER_TARGET_RPM);
+                applySynchronizedPower(clamp(selectedTargetRpm / nominalRpm, 0.0, 1.0), right, left);
             }
         } else {
             spinupElapsedSeconds = 0.0;
-            velocityTargetsActive = false;
             robot.shooterRight.setPower(0.0);
             robot.shooterLeft.setPower(0.0);
         }
 
-        feed.update(spinning && ready(), nowSeconds, RobotConfig.FEED_OPEN_SECONDS,
-                RobotConfig.FEED_GAP_SECONDS);
-        robot.launcherGate.setPosition(Ramp.clamp01(gateOpen()
+        feed.update(spinning && ready(), nowSeconds, feedOpenSeconds, feedGapSeconds);
+        robot.launcherGate.setPosition(Ramp.clamp01((forceGateOpen || gateOpen())
                 ? RobotConfig.GATE_OPEN : RobotConfig.GATE_CLOSED));
         robot.intake.setPower((continuousFeeding && ready() || feed.gateOpen())
                 ? RobotConfig.INTAKE_POWER : 0.0);
@@ -281,7 +273,6 @@ public final class Shooter {
         maxPowerCaptureSamples = 0;
         maxPowerTargetInitialized = false;
         maxPowerRightIsSlower = false;
-        velocityTargetsActive = false;
     }
 
     private void initializeMaxPowerTarget(double rightNow, double leftNow) {
@@ -299,21 +290,13 @@ public final class Shooter {
         maxPowerTargetInitialized = true;
     }
 
-    private void applyVelocityControl(double targetRpm, double rightRpm, double leftRpm) {
-        double correction = (rightRpm - leftRpm) * RobotConfig.LAUNCHER_SYNC_KP;
-        double maxCorrection = targetRpm * RobotConfig.LAUNCHER_SYNC_MAX_CORRECTION_FRACTION;
+    private void applySynchronizedPower(double basePower, double rightRpm, double leftRpm) {
+        double correction = (rightRpm - leftRpm) * RobotConfig.LAUNCHER_SYNC_KP
+                / Math.max(1.0, RobotConfig.LAUNCHER_TARGET_RPM);
+        double maxCorrection = basePower * RobotConfig.LAUNCHER_SYNC_MAX_CORRECTION_FRACTION;
         correction = clamp(correction, -maxCorrection, maxCorrection);
-        double rightTarget = Math.max(0.0, targetRpm - correction);
-        double leftTarget = Math.max(0.0, targetRpm + correction);
-        rightVelocityTargetRpm = rightTarget;
-        leftVelocityTargetRpm = leftTarget;
-        velocityTargetsActive = true;
-        robot.shooterRight.setVelocity(rpmToTicksPerSecond(rightTarget));
-        robot.shooterLeft.setVelocity(rpmToTicksPerSecond(leftTarget));
-    }
-
-    private static double rpmToTicksPerSecond(double rpm) {
-        return rpm * ticksPerOutputRevolution() / 60.0;
+        robot.shooterRight.setPower(basePower - Math.max(0.0, correction));
+        robot.shooterLeft.setPower(basePower - Math.max(0.0, -correction));
     }
 
     private static double ticksPerOutputRevolution() {

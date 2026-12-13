@@ -83,6 +83,14 @@ Station before running it; installation proceeds without a Y confirmation. Use
 Driver Hubs are connected. `-SkipBuild` installs an existing APK, and `-SkipLaunch` leaves Robot
 Controller closed after installation.
 
+For the paired QCat `lab` peer, use `.\deploy.ps1 -QCat`. It starts a temporary local forward
+on port 15555 to `192.168.43.1:5555`, verifies the forwarded device is a Control Hub, then
+builds and installs as usual. The peer's QCat server must already be running and allow access to
+that address. The script uses the official v0.0.10 executable in `%LOCALAPPDATA%\Programs\qcat-v0.0.10`
+and `.config\qcat` from the user profile, and stops its forward afterward. Use `-QCatPath`, `-QCatConfigDir`, `-QCatPeer`,
+`-QCatLocalPort`, or `-ControlHubAddress` to override those defaults. Stop an existing forward
+on the selected local port before using `-QCat`.
+
 This project deploys the Android Studio Robot Controller APK to the Control Hub. Stop the active
 OpMode first. In PowerShell at the repository root, build and install the debug APK:
 
@@ -120,16 +128,19 @@ check the network after an app replacement rather than assuming its credentials 
 Use `BioBuzz Shot Tuning` to drive, adjust the hood, and collect shot data. Gamepad 1 sticks drive;
 when chassis Limelight aiming is enabled, the robot turns from filtered `tx` and the turret stays at
 its init zero; automatic turn pauses while the driver commands translation. Gamepad 2 D-pad up/down
-moves the hood by 0.005, and D-pad right toggles Flower mode
-for the turret target. Turret bumper jog is disabled during chassis aiming. Triggers run
-intake/outtake; A/B/X feed one/two/three balls at a measured RPM target; hold Y for continuous
-feed. Max-power mode measures both wheels, then controls each at a shared RPM target with cross-wheel
-correction. Telemetry shows each wheel's measured RPM, target, and error, along with their difference,
+adjusts the shooter RPM reference by 100 per press; right/left adjusts the hood by 0.005 per press.
+Triangle/Y toggles the shooter wheels, left trigger runs intake, and right trigger runs outtake.
+A/B/X queue one/two/three balls while the wheels are on; Back stops the shooter and intake. The
+reference sets approximate open-loop power, not closed-loop RPM; use the measured RPM telemetry.
+The gate stays open throughout Shot Tuning and closes when the OpMode stops. Turret bumper jog is
+disabled during chassis aiming.
+Telemetry shows each wheel's measured RPM and power, along with their difference,
 plus aim status, turret angle/target/output, hood command, Limelight `ta` to six decimal places, filtered/raw
-`tx`, the current TA-to-hood estimate, each flywheel RPM, and the power sent to both motors. The
-piecewise-linear lookup lives in `src/main/java/org/firstinspires/ftc/teamcode/HoodTargetAreaModel.java`;
-with only the first `(0.00484, 0.464)` sample, its estimate stays at `0.464` until more points are
-added. The estimate is telemetry-only and does not move the hood automatically.
+`tx`, the paired TA-to-hood-and-RPM estimate, each flywheel RPM, and the power sent to both motors.
+`ShotCalibrationModel.java` stores paired `(ta, hood, RPM reference)` measurements;
+Shot Tuning displays interpolated pairs for a visible tag and labels estimates outside the recorded
+range as nearest endpoints. Estimates are telemetry-only; the RPM values are open-loop references,
+not measured wheel speeds.
 
 Run `Motor Test` first with the wheels off the ground to check each drive motor's direction.
 
@@ -164,8 +175,8 @@ Robot Controller app restarts. See
 
 The slide, Flower positions, launch RPM, and feed timing still need physical calibration. Confirm
 the analog feedback voltage span and direction signs with the turret clear. The ramp uses five-turn
-positional servos. For 105 degrees at the 48T gear, the 12T servo gear needs to rotate 420 degrees.
-On the nominal 1800-degree range, the starting level command is about 0.233 for both servos. Init
+positional servos. For 115 degrees at the 48T gear, the 12T servo gear needs to rotate 460 degrees.
+On the nominal 1800-degree range, the starting level command is about 0.256 for both servos. Init
 commands both to stow position 0.0; the left servo's software reversal
 makes its physical direction opposite while keeping the same logical target. Index the horns so both
 sides physically align at stow, then verify the level endpoints in Tuning without binding.
@@ -179,12 +190,12 @@ turns using IMU yaw deltas across angle wraps. A mixed route is for validating t
 The input command and estimated pose are shown together. Encoders plus IMU still do not provide
 independent x/y ground truth, so use tape marks to measure endpoint error.
 Use Triangle to drive forward, X/Cross backward, Square to strafe left, Circle right, and right-stick
-X to turn. Straight forward/reverse runs reduce left-side power by the adjustable `Left side trim`
+X to turn. Straight forward/reverse runs reduce right-side power by the adjustable `Right side trim`
 factor (default 0.95); strafe and turning are unchanged. Hold Gamepad 1 `R1` with D-pad left/right to decrease or
 increase that factor by 0.01 (`L3` held for 0.005); `Options+Triangle` resets it to 0.95. D-pad
 up/down adjusts the drive power cap in 5% steps (`L3` held for 1%); `Share/Back` resets to 15%, and
 `L1` temporarily caps power at 8%. The range is 5-100%; high power can cause wheel slip and spoil
-distance readings. First verify all four Pedro-normalized encoder signs, then tune the left-side
+distance readings. First verify all four Pedro-normalized encoder signs, then tune the right-side
 factor at low power before measuring forward, strafe, and turn scales. Try forward and reverse,
 left and right strafe, clockwise and counterclockwise turns, then a mixed diagonal/curved route. The
 estimated turn scale is
@@ -196,5 +207,21 @@ enabled field-pose tracking; verify signs and drift on the foam tile.
 PedroPathing 3.0.2 is available through the Dairy Foundation Maven repository as
 `com.pedropathing:revhub:3.0.2`, with the optional AutoTune package
 `com.pedropathing:tuning:1.0.0`. This workspace remains on `com.pedropathing:ftc:2.1.2` for now;
-the 3.x release has a new API and needs a deliberate migration. The autonomous shell remains
-disabled and contains no movement path.
+the 3.x release has a new API and needs a deliberate migration. Four visualizer parking paths are
+preserved in `TeamCode/paths/visualizer` and translated into `BioBuzzParkingPaths.java` for Pedro
+2.1.2. They are parking-only paths, not complete scoring routines. Four `Park - ...` autonomous
+test OpModes run them using a shared follower, the accepted drive-encoder scales and motor directions,
+and a 50% initial power cap. Pedro's default follower gains and dynamics are **untuned** for this
+robot. Verify wheel directions and localization at low power, tune the follower, and check each
+route in a clear area before competition. Driver Station Stop or Gamepad 1 Back stops the path; it
+also stops after 28 seconds. These OpModes use wheel encoders for heading (not the IMU), reset the
+drive encoders and do not run the shooter,
+intake, or other mechanisms. Red Garden and Blue Loading use approximately 270 degrees as their
+starting heading based on their first path's heading, even though the project start-point metadata
+says 90; verify the physical starting orientation before using either path.
+The autonomous follower reverses the wheel-derived heading sign after a Red Loading test showed
+the displayed heading turning opposite the robot. This sign change is unverified on hardware and
+does not change `Pedro Localization Check` or TeleOp localization.
+The autonomous drivetrain also reverses Pedro's heading-correction output after the robot turned
+away from its heading target; this does not invert its translation commands. Verify both turn
+directions and straight/strafe movement during the first test.

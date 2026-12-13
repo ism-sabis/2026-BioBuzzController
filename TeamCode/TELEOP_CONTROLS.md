@@ -1,6 +1,6 @@
 # BioBuzz TeleOp controls
 
-This is the quick reference for the current `BioBuzz TeleOp` implementation. Gamepad 1 drives the
+Choose `BioBuzz TeleOp - Red` or `BioBuzz TeleOp - Blue` for your alliance. Gamepad 1 drives the
 robot. Gamepad 2 controls the mechanisms. Gamepad 2 has two layers selected by its left trigger.
 
 ## Gamepad 1
@@ -23,15 +23,12 @@ robot. Gamepad 2 controls the mechanisms. Gamepad 2 has two layers selected by i
 Gamepad 1 trigger control works during either Gamepad 2 layer, but yields to Gamepad 2 feed controls:
 Gamepad 1 triggers are ignored while a Gamepad 2 timed or continuous feed is requested or active.
 Gamepad 2's manual intake D-pad also takes priority if both drivers command intake. If both Gamepad 1
-triggers are held past the threshold, neither direction is commanded. The D-pad alliance selection
-applies during INIT only. Face buttons other than Y have no active drive action.
+triggers are held past the threshold, neither direction is commanded. Face buttons other than Y have no active drive action.
 
 ### During INIT
 
 | Control | Action |
 | --- | --- |
-| D-pad left | Select Red alliance |
-| D-pad right | Select Blue alliance |
 | X | Re-zero the slide encoder and set the turret's current position to zero; retract the slide first |
 
 TeleOp starts in robot-centric mode. At start, the IMU heading is reset; if you switch to
@@ -49,17 +46,22 @@ The base layer is active when Gamepad 2's left trigger is at or below 50%.
 | Y (hold) | Run both shooter wheels, then feed while both are at target speed; release to stop and close |
 | Left bumper (LB) | Manually turn the turret left when chassis Limelight aiming is disabled |
 | Right bumper (RB) | Manually turn the turret right when chassis Limelight aiming is disabled |
+| Left stick button (L3, hold) | Open the gate and run both shooter wheels at full power in reverse; release to stop and close the gate |
 | D-pad up | Flower off: run intake inward. Flower on: select and spin at 2000 RPM. |
 | D-pad down | Flower off: run intake in reverse. Flower on: select and spin at 1000 RPM. |
 | D-pad right | Toggle Flower mode |
 | D-pad left | Toggle the ramp between stow and deployed |
-| Back | Cancel feeding, stop both shooter wheels and intake, leave the gate where it is, and stop manual slide/turret power |
+| Back | Cancel feeding, stop shooter and intake; close a TA-held gate, otherwise leave it in place; stop manual slide/turret power |
 
-A/B/X use the currently selected shooter RPM target. In max-power mode, both motors run at full
-power for two seconds so the code can measure each wheel; then each motor gets its own velocity
-command around a shared target set to 90% of the slower captured RPM. The loop keeps both individual
-RPMs near target and corrects their difference. Feeding waits until both measured speeds are ready
-and close together. Gamepad 2 D-pad manual intake cancels an active timed feed. Gamepad 1 triggers
+L3 reverse also works in the LT layer. It cancels any queued or continuous feed and stops the
+forward shooter command; Back takes priority and closes the gate if reversing.
+
+A/B/X use the currently selected shooter preset. Motors run at open-loop power, with the faster
+wheel's power trimmed to reduce the RPM difference. Max-power mode runs both at full power for two
+seconds, then keeps the slower wheel at full power and trims the faster one. Feeding still waits
+until both measured speeds meet the readiness threshold and are close together. The other presets
+approximate power as the selected RPM divided by the 6000 RPM reference; actual RPM may differ.
+Gamepad 2 D-pad manual intake cancels an active timed feed. Gamepad 1 triggers
 are ignored while a Gamepad 2 feed is requested or active. Y uses the same selected mode for
 continuous feed. Flower mode
 commands the slide and turret to their Flower targets. If the Flower lockout is enabled, hold
@@ -68,7 +70,8 @@ While Flower mode is on, D-pad up/down select the 2000/1000 RPM shooter target a
 flywheels; A/B/X feed the selected target and Y feeds continuously. D-pad up/down no longer run the
 intake in Flower mode.
 
-With `LIMELIGHT_CHASSIS_AIM_ENABLED`, the Limelight turns the whole robot only while Gamepad 1's
+By default, the Limelight aims the turret and the bumpers allow manual turret jog. With
+`LIMELIGHT_CHASSIS_AIM_ENABLED`, the Limelight turns the whole robot only while Gamepad 1's
 translation sticks are neutral and the driver is not manually turning. Automatic turn pauses while
 the driver commands forward, strafe, or manual turn. The turret holds its OpMode-init zero except
 when Flower mode moves it to the Flower target. Turret bumper jog is disabled during this
@@ -87,18 +90,28 @@ are disabled while chassis Limelight aiming is enabled.
 | Right stick Y | Adjust hood position: push up to raise, pull down to lower. The command is clamped to the configured servo limits. |
 | D-pad right | Open the gate manually |
 | D-pad left | Close the gate manually |
-| D-pad up | Measure both wheels at full power for two seconds, then control both around the slower wheel's RPM (gate is not moved) |
-| D-pad down | Set both shooter targets to 80% RPM and start/keep them spinning (gate is not moved) |
+| D-pad up | Use current or last-seen alliance-tag TA to set hood and shooter and open the gate |
+| D-pad down | Run at full power, then trim the faster wheel to match (gate is not moved) |
 | Left bumper (LB) | Manually turn the turret left |
 | Right bumper (RB) | Manually turn the turret right |
-| Back | Cancel feeding, stop both shooter wheels and intake, leave the gate where it is, and stop manual slide/turret power |
+| Back | Cancel feeding, stop shooter and intake; close a TA-held gate, otherwise leave it in place; stop manual slide/turret power |
 
-Manual gate control does not run the intake. After its full-power capture, max-power mode controls
-both individual wheel RPMs at a shared target and never moves the gate: it stays open or closed
+Manual gate control does not run the intake. Max-power mode never moves the gate: it stays open or closed
 exactly as it was. It does not start a feed or run the intake. If a D-pad up/down power command and a left/right gate command are
 pressed together, the power command takes priority. If D-pad left and right are both pressed for the
-gate, left/close wins. Changing shooter mode cancels any queued feed. D-pad up waits for the
-measured max-power speeds to settle and match before feeding; D-pad down selects the 80% RPM target.
+gate, left/close wins. Changing shooter mode cancels any queued feed. LT + D-pad up uses
+the current or last valid alliance tag's TA, starts the shooter, and opens the gate without
+running the intake. Shooter and TA-held gate remain on until Back. The preset cannot be selected
+if no valid alliance tag has been seen this OpMode. Telemetry labels last-seen TA and its age. TA outside the
+calibrated range uses the nearest endpoint. D-pad down selects max power. The recommendation's RPM
+value is an open-loop reference; feeding still waits for the existing measured-RPM readiness check.
+After a successful TA preset, the gate stays open through feed sequences and manual gate commands;
+Gamepad 2 Back stops the shooter and closes the gate. The preset remains selected if the tag is
+lost, and A/B/X and Y can still request a feed. When both wheels meet the RPM readiness and matching
+checks, the Driver Station shows `READY TO SHOOT (wheels)`; this indicates wheel readiness, not
+whether the turret is aimed. Gamepad 1 vibrates each time the gate is commanded open, regardless
+of wheel speed. Gamepad 2 vibrates briefly when a valid alliance tag becomes visible,
+including when it is reacquired after being lost.
 
 Near home, when both slide target and position are within 100 encoder ticks of zero, the slide
 position controller outputs zero and the motor uses FLOAT. Manual downward power is blocked in this
