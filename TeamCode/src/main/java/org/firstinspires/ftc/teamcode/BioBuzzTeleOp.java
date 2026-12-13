@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode;
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.hardware.Gamepad;
 
 /**
  * Driver control for BioBuzz. This class only maps gamepad inputs onto the mechanism classes
@@ -118,6 +119,7 @@ public abstract class BioBuzzTeleOp extends LinearOpMode {
             idle();
         }
         if (isStopRequested()) {
+            gamepad2.stopRumble();
             if (robot.limelight != null) robot.limelight.stop();
             return;
         }
@@ -149,6 +151,7 @@ public abstract class BioBuzzTeleOp extends LinearOpMode {
         }
         robot.stopAllMotors();
         robot.launcherGate.setPosition(Ramp.clamp01(RobotConfig.GATE_CLOSED));
+        gamepad2.stopRumble();
         if (robot.limelight != null) robot.limelight.stop();
     }
 
@@ -451,7 +454,11 @@ public abstract class BioBuzzTeleOp extends LinearOpMode {
         boolean gateOpen = taPresetGateHeldOpen || shooter.gateOpen();
         if (gateOpen && !previousGateOpen) gamepad1.rumble(250);
         previousGateOpen = gateOpen;
-        if (currentTagVisible && !previousTagVisible) gamepad2.rumble(250);
+        if (currentTagVisible && !previousTagVisible) {
+            gamepad2.rumble(1.0, 1.0, Gamepad.RUMBLE_DURATION_CONTINUOUS);
+        } else if (!currentTagVisible && previousTagVisible) {
+            gamepad2.stopRumble();
+        }
         previousTagVisible = currentTagVisible;
     }
 

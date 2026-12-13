@@ -110,8 +110,8 @@ Gamepad 2 Back stops the shooter and closes the gate. The preset remains selecte
 lost, and A/B/X and Y can still request a feed. When both wheels meet the RPM readiness and matching
 checks, the Driver Station shows `READY TO SHOOT (wheels)`; this indicates wheel readiness, not
 whether the turret is aimed. Gamepad 1 vibrates each time the gate is commanded open, regardless
-of wheel speed. Gamepad 2 vibrates briefly when a valid alliance tag becomes visible,
-including when it is reacquired after being lost.
+of wheel speed. Gamepad 2 vibrates continuously while a valid alliance tag is visible and stops
+when the tag is lost or vision tracking is paused.
 
 Near home, when both slide target and position are within 100 encoder ticks of zero, the slide
 position controller outputs zero and the motor uses FLOAT. Manual downward power is blocked in this
