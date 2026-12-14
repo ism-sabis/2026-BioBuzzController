@@ -141,6 +141,11 @@ public final class Shooter {
         return spinning;
     }
 
+    /** Retune a running preset without starting the shooter or cancelling a feed. */
+    public void adjustRunningTargetRpm(double targetRpm) {
+        if (spinning && !maxPowerMode) selectedTargetRpm = Math.max(0.0, targetRpm);
+    }
+
     public double selectedTargetRpm() {
         return selectedTargetRpm;
     }

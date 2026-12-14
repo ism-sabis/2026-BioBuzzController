@@ -10,7 +10,7 @@ import com.qualcomm.robotcore.hardware.Gamepad;
 public abstract class BioBuzzTeleOp extends LinearOpMode {
     protected abstract AllianceSelection.Alliance selectedAlliance();
     /** Shown on the Driver Station so you can tell which build is installed. Bump it when pushing. */
-    private static final String CODE_VERSION = "Dec 12 - L3 shooter reverse";
+    private static final String CODE_VERSION = "Dec 13 - TA multiplier live";
     private static final double GAMEPAD_2_LAYER_TRIGGER_THRESHOLD = 0.5;
     private static final double GAMEPAD_1_INTAKE_TRIGGER_THRESHOLD = 0.5;
     /**
@@ -452,9 +452,7 @@ public abstract class BioBuzzTeleOp extends LinearOpMode {
             boolean decrease = gamepad2.x && !previousX;
             if (increase != decrease) {
                 taPowerMultiplier = Math.max(0.0, taPowerMultiplier + (increase ? 0.05 : -0.05));
-                if (taPresetSelected && shooter.isSpinning()) {
-                    shooter.selectTargetRpm(adjustedTaRpm(), nowSeconds);
-                }
+                if (taPresetSelected) shooter.adjustRunningTargetRpm(adjustedTaRpm());
             }
         }
         previousA = gamepad2.a;

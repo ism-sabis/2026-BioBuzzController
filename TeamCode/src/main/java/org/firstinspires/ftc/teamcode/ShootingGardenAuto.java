@@ -17,12 +17,14 @@ public abstract class ShootingGardenAuto extends BioBuzzParkingAuto {
     }
 
     @Override protected boolean beforePath() {
+        double shootingStart = getRuntime();
         RobotHardware robot = new RobotHardware(hardwareMap);
         try {
             robot.initialize();
-            robot.hood.setPosition(RobotConfig.HOOD_DEFAULT_POSITION);
+            robot.hood.setPosition(RobotConfig.clampHoodPosition(0.41));
             Shooter shooter = new Shooter(robot);
             shooter.setManualGate(false);
+            shooter.selectTargetRpm(5500.0, getRuntime());
             Turret turret = new Turret(robot);
             FieldPoseEstimator fieldPose = new FieldPoseEstimator(robot);
             fieldPose.reset();
@@ -48,19 +50,20 @@ public abstract class ShootingGardenAuto extends BioBuzzParkingAuto {
                 turret.update();
                 double now = getRuntime();
                 double ta = turret.lastTargetArea();
-                if (!selected && turret.tagVisible() && Double.isFinite(ta) && ta > 0.0) {
+                if (!selected && shots == 0 && !feeding && now - shootingStart < 2.0
+                        && turret.tagVisible() && Double.isFinite(ta) && ta > 0.0) {
                     double[] shot = ShotCalibrationModel.estimate(ta);
                     robot.hood.setPosition(RobotConfig.clampHoodPosition(shot[0]));
                     shooter.selectTargetRpm(shot[1], now);
                     selected = true;
                 }
-                shooter.update(now, selected);
+                shooter.update(now, true);
                 double rpm = shooter.rpm();
                 boolean aimed = turret.tagVisible() && Double.isFinite(turret.lastTx())
                         && Math.abs(turret.lastTx()) <= Math.max(0.0,
                                 RobotConfig.LIMELIGHT_DIRECT_DEADBAND_DEGREES);
-                boolean recovered = shots == 0 ? shooter.ready() : now >= resumeAt;
-                if (selected && !feeding && aimed && recovered) {
+                boolean recovered = shots == 0 ? now - shootingStart >= 2.0 : now >= resumeAt;
+                if (!feeding && recovered) {
                     referenceRpm = rpm;
                     feeding = true;
                 }
@@ -74,10 +77,8 @@ public abstract class ShootingGardenAuto extends BioBuzzParkingAuto {
                 }
                 robot.intake.setPower(feeding ? RobotConfig.INTAKE_POWER : 0.0);
                 telemetry.addData("Shooting", "%d / 4; %s", shots,
-                        !selected ? "waiting for alliance tag" : feeding ? "feeding"
-                                : !aimed ? "waiting for turret aim"
-                                : shots == 0 && !recovered ? "waiting for wheel speed"
-                                : "recovering");
+                        feeding ? "feeding" : shots == 0 ? "initial spin-up" : "recovering");
+                telemetry.addData("Shot setting", selected ? "alliance tag TA" : "fallback 5500 RPM, hood 0.41");
                 telemetry.addData("Turret aim", "%s; tx %.1f deg", aimed ? "centered" : "not centered",
                         turret.lastTx());
                 telemetry.addData("Shooter RPM / drop", "%.0f / %.0f (threshold %.0f)",
@@ -86,7 +87,23 @@ public abstract class ShootingGardenAuto extends BioBuzzParkingAuto {
                 telemetry.update();
                 idle();
             }
-            return shots == 4 && opModeIsActive() && !gamepad1.back;
+            if (shots != 4 || !opModeIsActive() || gamepad1.back) return false;
+            robot.intake.setPower(0.0);
+            shooter.shutDown();
+            shooter.setManualGate(false);
+            shooter.update(getRuntime());
+            turret.setTarget(0.0);
+            while (opModeIsActive() && !gamepad1.back) {
+                robot.clearBulkCache();
+                turret.update();
+                double angle = turret.degrees();
+                telemetry.addData("Turret", "returning to start: %.1f deg", angle);
+                telemetry.update();
+                if (Math.abs(angle) <= Math.max(0.0, RobotConfig.TURRET_TOLERANCE_DEGREES)) return true;
+                if (turret.stalled()) return false;
+                idle();
+            }
+            return false;
         } finally {
             robot.stopAllMotors();
             robot.launcherGate.setPosition(Ramp.clamp01(RobotConfig.GATE_CLOSED));

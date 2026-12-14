@@ -108,7 +108,8 @@ value is an open-loop reference; feeding still waits for the existing measured-R
 After a successful TA preset, the gate stays open through feed sequences and manual gate commands;
 Gamepad 2 Back stops the shooter and closes the gate. The preset remains selected if the tag is
 lost, and A/B can still request a feed. Square and Triangle adjust the TA multiplier in either
-layer; it starts at 1.00 and applies immediately to an active TA preset and to future selections.
+layer; it starts at 1.00, updates a running TA preset immediately, and applies to future selections.
+Changing the multiplier does not start a stopped shooter.
 Shooter power is capped at full power. When both wheels meet the RPM readiness and matching
 checks, the Driver Station shows `READY TO SHOOT (wheels)`; this indicates wheel readiness, not
 whether the turret is aimed. Gamepad 1 vibrates each time the gate is commanded open, regardless
