@@ -1,0 +1,343 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1584" height="1224" viewBox="0 0 1584 1224" role="img" aria-labelledby="title desc" font-family="Arial, Helvetica, sans-serif" stroke-linejoin="round" stroke-linecap="round">
+<title id="title">BioBuzz • Gamepad 1 • Drive and intake</title>
+<desc id="desc">PlayStation controller for the BioBuzz driver. Left stick drives and strafes. Right stick turns. R2 runs intake and L2 reverses it. R2 yields while a tag preset holds the gate open. L1 limits speed to 20 percent, R1 to 40 percent. Triangle switches drive modes. Share resets heading. Square rezeros the turret during INIT only.</desc>
+<g id="heading">
+  <rect x="0" y="0" width="1584" height="1224" rx="0" fill="#FFFFFF"/>
+  <rect x="58" y="42" width="97" height="97" rx="20" fill="#006F70"/>
+  <text x="106.5" y="110" font-size="54" font-weight="700" fill="#FFFFFF" text-anchor="middle">01</text>
+  <text x="182" y="70" font-size="24" font-weight="700" fill="#006F70" text-anchor="start">GAMEPAD 1   /   PLAYSTATION</text>
+  <text x="180" y="132" font-size="57" font-weight="700" fill="#10283C" text-anchor="start">Drive &amp; intake</text>
+  <text x="1396" y="73" font-size="25" font-weight="700" fill="#10283C" text-anchor="end">BIOBUZZ   /   TELEOP</text>
+  <text x="1396" y="112" font-size="24" font-weight="400" fill="#344D60" text-anchor="end">20037   Standard Deviation</text>
+<g id="team-bee">
+  <path d="M 1475 40 L 1517 64 L 1517 112 L 1475 136 L 1433 112 L 1433 64 Z" fill="#10283C"/>
+  <path d="M 1469 85 C 1460 62 1443 64 1445 78 C 1446 87 1458 90 1466 92 Z" fill="#FFFFFF"/>
+  <path d="M 1472 73 L 1465 63" fill="none" stroke="#FFC74E" stroke-width="2.5"/>
+  <path d="M 1481 85 C 1490 62 1507 64 1505 78 C 1504 87 1492 90 1484 92 Z" fill="#FFFFFF"/>
+  <path d="M 1478 73 L 1485 63" fill="none" stroke="#FFC74E" stroke-width="2.5"/>
+  <ellipse cx="1475" cy="75" rx="6" ry="6" fill="#FFC74E"/>
+  <rect x="1465" y="84" width="20" height="7" rx="3" fill="#FFC74E"/>
+  <rect x="1465" y="95" width="20" height="6" rx="2" fill="#FFC74E"/>
+  <path d="M 1467 105 L 1483 105 L 1475 115 Z" fill="#FFC74E"/>
+</g>
+  <path d="M 58 164 L 1526 164" fill="none" stroke="#C9D5DD" stroke-width="2.5"/>
+</g>
+<g id="dualshock-4">
+<g id="shoulders">
+  <rect x="476" y="199" width="112" height="77" rx="26" fill="#111E2B" stroke="#111E2B" stroke-width="4"/>
+  <rect x="482" y="204" width="100" height="60" rx="21" fill="#006F70"/>
+  <path d="M 500 208 L 564 208" fill="none" stroke="#A5BCD5" stroke-width="2"/>
+  <text x="532" y="236" font-size="24" font-weight="700" fill="#FFFFFF" text-anchor="middle">L2</text>
+  <rect x="460" y="248" width="144" height="65" rx="21" fill="#111E2B" stroke="#111E2B" stroke-width="4"/>
+  <rect x="464" y="251" width="136" height="49" rx="18" fill="#283948" stroke="#526574" stroke-width="2"/>
+  <text x="532" y="280" font-size="23" font-weight="700" fill="#FFFFFF" text-anchor="middle">L1</text>
+  <rect x="996" y="199" width="112" height="77" rx="26" fill="#111E2B" stroke="#111E2B" stroke-width="4"/>
+  <rect x="1002" y="204" width="100" height="60" rx="21" fill="#006F70"/>
+  <path d="M 1020 208 L 1084 208" fill="none" stroke="#A5BCD5" stroke-width="2"/>
+  <text x="1052" y="236" font-size="24" font-weight="700" fill="#FFFFFF" text-anchor="middle">R2</text>
+  <rect x="980" y="248" width="144" height="65" rx="21" fill="#111E2B" stroke="#111E2B" stroke-width="4"/>
+  <rect x="984" y="251" width="136" height="49" rx="18" fill="#283948" stroke="#526574" stroke-width="2"/>
+  <text x="1052" y="280" font-size="23" font-weight="700" fill="#FFFFFF" text-anchor="middle">R1</text>
+</g>
+<g id="shell">
+  <path d="M 792 305 C 686 305 635 298 585 294 C 504 285 460 308 431 383 C 413 431 393 537 386 610 C 380 684 388 718 423 736 C 476 762 512 715 546 648 C 569 602 585 579 608 587 C 631 623 686 636 729 594 L 855 594 C 898 636 953 623 976 587 C 999 579 1015 602 1038 648 C 1072 715 1108 762 1161 736 C 1196 718 1204 684 1198 610 C 1191 537 1171 431 1153 383 C 1124 308 1080 285 999 294 C 949 298 898 305 792 305 Z" fill="#E1E8EF"/>
+  <path d="M 792 298 C 686 298 635 291 585 287 C 504 278 460 301 431 376 C 413 424 393 530 386 603 C 380 677 388 711 423 729 C 476 755 512 708 546 641 C 569 595 585 572 608 580 C 631 616 686 629 729 587 L 855 587 C 898 629 953 616 976 580 C 999 572 1015 595 1038 641 C 1072 708 1108 755 1161 729 C 1196 711 1204 677 1198 603 C 1191 530 1171 424 1153 376 C 1124 301 1080 278 999 287 C 949 291 898 298 792 298 Z" fill="#B6C5D1" stroke="#10283C" stroke-width="5"/>
+  <path d="M 427 421 C 411 488 392 584 391 641 C 391 703 409 719 441 725 C 477 730 500 701 536 633 C 552 603 569 575 591 569 L 564 514 Z" fill="#34495B" stroke="#10283C" stroke-width="2"/>
+  <path d="M 1157 421 C 1173 488 1192 584 1193 641 C 1193 703 1175 719 1143 725 C 1107 730 1084 701 1048 633 C 1032 603 1015 575 993 569 L 1020 514 Z" fill="#34495B" stroke="#10283C" stroke-width="2"/>
+  <path d="M 792 299 C 697 299 628 292 583 288 C 502 281 460 306 435 380 C 423 423 408 496 402 552 C 397 608 395 658 419 677 C 448 703 480 677 511 631 C 549 573 569 545 607 550 C 620 601 691 618 728 573 L 856 573 C 893 618 964 601 977 550 C 1015 545 1035 573 1073 631 C 1104 677 1136 703 1165 677 C 1189 658 1187 608 1182 552 C 1176 496 1161 423 1149 380 C 1124 306 1082 281 1001 288 C 956 292 887 299 792 299 Z" fill="#EBF0F4" stroke="#10283C" stroke-width="3.4"/>
+  <path d="M 406 596 C 411 496 436 359 485 322 C 503 308 537 300 568 300 C 504 320 478 357 462 422 C 439 523 444 638 420 664 C 408 655 405 623 406 596 Z" fill="#D6E0E8"/>
+  <path d="M 1178 596 C 1173 496 1148 359 1099 322 C 1081 308 1047 300 1016 300 C 1080 320 1106 357 1122 422 C 1145 523 1140 638 1164 664 C 1176 655 1179 623 1178 596 Z" fill="#D6E0E8"/>
+  <path d="M 411 620 C 416 563 428 494 442 453" fill="none" stroke="#FFFFFF" stroke-width="5"/>
+  <path d="M 1173 620 C 1168 563 1156 494 1142 453" fill="none" stroke="#FFFFFF" stroke-width="5"/>
+  <path d="M 442 404 C 450 346 495 303 565 304" fill="none" stroke="#FFFFFF" stroke-width="5"/>
+  <path d="M 1142 404 C 1134 346 1089 303 1019 304" fill="none" stroke="#FFFFFF" stroke-width="5"/>
+  <path d="M 438 679 C 470 680 494 642 514 611 C 547 558 573 538 602 540" fill="none" stroke="#CBD7E1" stroke-width="4"/>
+  <path d="M 1146 679 C 1114 680 1090 642 1070 611 C 1037 558 1011 538 982 540" fill="none" stroke="#CBD7E1" stroke-width="4"/>
+</g>
+<g id="touchpad">
+  <path d="M 662 300 L 922 300 C 932 300 938 309 935 325 L 915 415 C 913 431 905 435 889 435 L 695 435 C 679 435 671 431 669 415 L 649 325 C 646 309 652 300 662 300 Z" fill="#111E2B" stroke="#10283C" stroke-width="3"/>
+  <path d="M 664 306 L 920 306 C 928 306 930 312 928 323 L 909 412 C 907 424 897 428 888 428 L 696 428 C 687 428 677 424 675 412 L 656 323 C 654 312 656 306 664 306 Z" fill="#283948" stroke="#526574" stroke-width="2"/>
+  <path d="M 679 310 L 905 310" fill="none" stroke="#94A8B9" stroke-width="2"/>
+  <ellipse cx="696" cy="333" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="710" cy="333" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="724" cy="333" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="738" cy="333" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="752" cy="333" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="766" cy="333" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="780" cy="333" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="794" cy="333" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="808" cy="333" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="822" cy="333" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="836" cy="333" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="850" cy="333" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="864" cy="333" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="878" cy="333" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="703" cy="351" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="717" cy="351" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="731" cy="351" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="745" cy="351" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="759" cy="351" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="773" cy="351" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="787" cy="351" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="801" cy="351" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="815" cy="351" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="829" cy="351" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="843" cy="351" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="857" cy="351" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="871" cy="351" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="885" cy="351" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="696" cy="369" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="710" cy="369" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="724" cy="369" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="738" cy="369" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="752" cy="369" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="766" cy="369" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="780" cy="369" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="794" cy="369" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="808" cy="369" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="822" cy="369" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="836" cy="369" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="850" cy="369" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="864" cy="369" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="878" cy="369" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="703" cy="387" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="717" cy="387" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="731" cy="387" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="745" cy="387" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="759" cy="387" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="773" cy="387" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="787" cy="387" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="801" cy="387" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="815" cy="387" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="829" cy="387" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="843" cy="387" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="857" cy="387" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="871" cy="387" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="885" cy="387" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="696" cy="405" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="710" cy="405" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="724" cy="405" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="738" cy="405" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="752" cy="405" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="766" cy="405" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="780" cy="405" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="794" cy="405" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="808" cy="405" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="822" cy="405" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="836" cy="405" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="850" cy="405" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="864" cy="405" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="878" cy="405" rx="1.3" ry="1.3" fill="#455969"/>
+  <ellipse cx="759" cy="451" rx="2.5" ry="2.5" fill="#526574"/>
+  <ellipse cx="770" cy="451" rx="2.5" ry="2.5" fill="#526574"/>
+  <ellipse cx="781" cy="451" rx="2.5" ry="2.5" fill="#526574"/>
+  <ellipse cx="792" cy="451" rx="2.5" ry="2.5" fill="#526574"/>
+  <ellipse cx="803" cy="451" rx="2.5" ry="2.5" fill="#526574"/>
+  <ellipse cx="814" cy="451" rx="2.5" ry="2.5" fill="#526574"/>
+  <ellipse cx="825" cy="451" rx="2.5" ry="2.5" fill="#526574"/>
+  <ellipse cx="764.5" cy="459" rx="2.5" ry="2.5" fill="#526574"/>
+  <ellipse cx="775.5" cy="459" rx="2.5" ry="2.5" fill="#526574"/>
+  <ellipse cx="786.5" cy="459" rx="2.5" ry="2.5" fill="#526574"/>
+  <ellipse cx="797.5" cy="459" rx="2.5" ry="2.5" fill="#526574"/>
+  <ellipse cx="808.5" cy="459" rx="2.5" ry="2.5" fill="#526574"/>
+  <ellipse cx="819.5" cy="459" rx="2.5" ry="2.5" fill="#526574"/>
+  <ellipse cx="759" cy="467" rx="2.5" ry="2.5" fill="#526574"/>
+  <ellipse cx="770" cy="467" rx="2.5" ry="2.5" fill="#526574"/>
+  <ellipse cx="781" cy="467" rx="2.5" ry="2.5" fill="#526574"/>
+  <ellipse cx="792" cy="467" rx="2.5" ry="2.5" fill="#526574"/>
+  <ellipse cx="803" cy="467" rx="2.5" ry="2.5" fill="#526574"/>
+  <ellipse cx="814" cy="467" rx="2.5" ry="2.5" fill="#526574"/>
+  <ellipse cx="825" cy="467" rx="2.5" ry="2.5" fill="#526574"/>
+  <ellipse cx="764.5" cy="475" rx="2.5" ry="2.5" fill="#526574"/>
+  <ellipse cx="775.5" cy="475" rx="2.5" ry="2.5" fill="#526574"/>
+  <ellipse cx="786.5" cy="475" rx="2.5" ry="2.5" fill="#526574"/>
+  <ellipse cx="797.5" cy="475" rx="2.5" ry="2.5" fill="#526574"/>
+  <ellipse cx="808.5" cy="475" rx="2.5" ry="2.5" fill="#526574"/>
+  <ellipse cx="819.5" cy="475" rx="2.5" ry="2.5" fill="#526574"/>
+  <ellipse cx="792" cy="535" rx="30" ry="30" fill="#BAC9D4"/>
+  <ellipse cx="792" cy="533" rx="26" ry="26" fill="#111E2B"/>
+  <ellipse cx="792" cy="531" rx="23" ry="23" fill="#283948" stroke="#526574" stroke-width="1.5"/>
+  <path d="M 792 519 L 802 525 L 802 537 L 792 543 L 782 537 L 782 525 Z" fill="none" stroke="#B2C2CF" stroke-width="2.5"/>
+  <text x="625" y="314" font-size="11" font-weight="700" fill="#10283C" text-anchor="middle">SHARE</text>
+  <rect x="615" y="323" width="20" height="41" rx="10" fill="#111E2B" stroke="#10283C" stroke-width="2"/>
+  <rect x="618.5" y="326" width="13" height="32" rx="6.5" fill="#006F70"/>
+  <text x="959" y="314" font-size="11" font-weight="700" fill="#10283C" text-anchor="middle">OPTIONS</text>
+  <rect x="949" y="323" width="20" height="41" rx="10" fill="#111E2B" stroke="#10283C" stroke-width="2"/>
+  <rect x="952.5" y="326" width="13" height="32" rx="6.5" fill="#526574"/>
+</g>
+<g id="direction-pad">
+  <ellipse cx="535" cy="420" rx="100" ry="100" fill="#DCE6EE" stroke="#B3C3D1" stroke-width="2.8"/>
+  <ellipse cx="535" cy="420" rx="95" ry="95" fill="#E8EFF5" stroke="#FFFFFF" stroke-width="2.5"/>
+  <ellipse cx="535" cy="420" rx="83" ry="83" fill="#E2E9F0"/>
+  <ellipse cx="1049" cy="420" rx="100" ry="100" fill="#DCE6EE" stroke="#B3C3D1" stroke-width="2.8"/>
+  <ellipse cx="1049" cy="420" rx="95" ry="95" fill="#E8EFF5" stroke="#FFFFFF" stroke-width="2.5"/>
+  <ellipse cx="1049" cy="420" rx="83" ry="83" fill="#E2E9F0"/>
+  <path d="M 516 359 L 520 352 L 550 352 L 554 359 L 554 391 L 535 410 L 516 391 Z" fill="#111E2B" stroke="#10283C" stroke-width="2.2"/>
+  <path d="M 519 360 L 523 356 L 547 356 L 551 360 L 551 389 L 535 405 L 519 389 Z" fill="#495D70"/>
+  <path d="M 527 375 L 535 366 L 543 375 Z" fill="#BDCBD6"/>
+  <path d="M 596 401 L 603 405 L 603 435 L 596 439 L 564 439 L 545 420 L 564 401 Z" fill="#111E2B" stroke="#10283C" stroke-width="2.2"/>
+  <path d="M 595 404 L 599 408 L 599 432 L 595 436 L 566 436 L 550 420 L 566 404 Z" fill="#495D70"/>
+  <path d="M 580 412 L 589 420 L 580 428 Z" fill="#BDCBD6"/>
+  <path d="M 554 481 L 550 488 L 520 488 L 516 481 L 516 449 L 535 430 L 554 449 Z" fill="#111E2B" stroke="#10283C" stroke-width="2.2"/>
+  <path d="M 551 480 L 547 484 L 523 484 L 519 480 L 519 451 L 535 435 L 551 451 Z" fill="#495D70"/>
+  <path d="M 543 465 L 535 474 L 527 465 Z" fill="#BDCBD6"/>
+  <path d="M 474 439 L 467 435 L 467 405 L 474 401 L 506 401 L 525 420 L 506 439 Z" fill="#111E2B" stroke="#10283C" stroke-width="2.2"/>
+  <path d="M 475 436 L 471 432 L 471 408 L 475 404 L 504 404 L 520 420 L 504 436 Z" fill="#495D70"/>
+  <path d="M 490 428 L 481 420 L 490 412 Z" fill="#BDCBD6"/>
+</g>
+<g id="face-buttons">
+  <ellipse cx="1049" cy="358" rx="33" ry="33" fill="#9FB0C1"/>
+  <ellipse cx="1049" cy="356" rx="31" ry="31" fill="#111E2B" stroke="#10283C" stroke-width="2"/>
+  <ellipse cx="1049" cy="354.5" rx="27" ry="27" fill="#283948" stroke="#526574" stroke-width="1.8"/>
+  <path d="M 1049 338.8 L 1032.95 367 L 1065.05 367 Z" fill="none" stroke="#7FE3BB" stroke-width="4.5"/>
+  <ellipse cx="1113" cy="422" rx="33" ry="33" fill="#9FB0C1"/>
+  <ellipse cx="1113" cy="420" rx="31" ry="31" fill="#111E2B" stroke="#10283C" stroke-width="2"/>
+  <ellipse cx="1113" cy="418.5" rx="27" ry="27" fill="#283948" stroke="#526574" stroke-width="1.8"/>
+  <ellipse cx="1113" cy="419" rx="15" ry="15" fill="none" stroke="#A4B6C8" stroke-width="4.5"/>
+  <ellipse cx="1049" cy="486" rx="33" ry="33" fill="#9FB0C1"/>
+  <ellipse cx="1049" cy="484" rx="31" ry="31" fill="#111E2B" stroke="#10283C" stroke-width="2"/>
+  <ellipse cx="1049" cy="482.5" rx="27" ry="27" fill="#283948" stroke="#526574" stroke-width="1.8"/>
+  <path d="M 1036.55 470.55 L 1061.45 495.45" fill="none" stroke="#A4B6C8" stroke-width="4.5"/>
+  <path d="M 1036.55 495.45 L 1061.45 470.55" fill="none" stroke="#A4B6C8" stroke-width="4.5"/>
+  <ellipse cx="985" cy="422" rx="33" ry="33" fill="#9FB0C1"/>
+  <ellipse cx="985" cy="420" rx="31" ry="31" fill="#111E2B" stroke="#10283C" stroke-width="2"/>
+  <ellipse cx="985" cy="418.5" rx="27" ry="27" fill="#283948" stroke="#526574" stroke-width="1.8"/>
+  <rect x="972.1" y="406.1" width="25.8" height="25.8" rx="1" fill="none" stroke="#FF9DC4" stroke-width="4.5"/>
+</g>
+<g id="sticks">
+  <ellipse cx="666" cy="541" rx="79" ry="79" fill="#B5C4D0"/>
+  <ellipse cx="666" cy="538" rx="76" ry="76" fill="#E3EBF0" stroke="#637C90" stroke-width="2"/>
+  <ellipse cx="666" cy="538" rx="65" ry="65" fill="#111E2B" stroke="#10283C" stroke-width="3"/>
+  <ellipse cx="666" cy="542" rx="55" ry="55" fill="#0B1827"/>
+  <ellipse cx="666" cy="533" rx="54" ry="54" fill="#3B5163" stroke="#132739" stroke-width="3"/>
+  <ellipse cx="666" cy="533" rx="49" ry="49" fill="#384D61" stroke="#617688" stroke-width="2"/>
+  <ellipse cx="666" cy="533" rx="40" ry="40" fill="#213749" stroke="#16293B" stroke-width="2.4"/>
+  <path d="M 666 504.9 L 666 523.1" fill="none" stroke="#FFFFFF" stroke-width="2.405"/>
+  <path d="M 660.15 511.4 L 666 504.9 L 671.85 511.4" fill="none" stroke="#FFFFFF" stroke-width="2.405"/>
+  <path d="M 666 561.1 L 666 542.9" fill="none" stroke="#FFFFFF" stroke-width="2.405"/>
+  <path d="M 671.85 554.6 L 666 561.1 L 660.15 554.6" fill="none" stroke="#FFFFFF" stroke-width="2.405"/>
+  <path d="M 694.1 533 L 675.9 533" fill="none" stroke="#FFFFFF" stroke-width="2.405"/>
+  <path d="M 687.6 527.15 L 694.1 533 L 687.6 538.85" fill="none" stroke="#FFFFFF" stroke-width="2.405"/>
+  <path d="M 637.9 533 L 656.1 533" fill="none" stroke="#FFFFFF" stroke-width="2.405"/>
+  <path d="M 644.4 538.85 L 637.9 533 L 644.4 527.15" fill="none" stroke="#FFFFFF" stroke-width="2.405"/>
+  <ellipse cx="666" cy="533" rx="4" ry="4" fill="#FFFFFF"/>
+  <ellipse cx="918" cy="541" rx="79" ry="79" fill="#B5C4D0"/>
+  <ellipse cx="918" cy="538" rx="76" ry="76" fill="#E3EBF0" stroke="#637C90" stroke-width="2"/>
+  <ellipse cx="918" cy="538" rx="65" ry="65" fill="#111E2B" stroke="#10283C" stroke-width="3"/>
+  <ellipse cx="918" cy="542" rx="55" ry="55" fill="#0B1827"/>
+  <ellipse cx="918" cy="533" rx="54" ry="54" fill="#3B5163" stroke="#132739" stroke-width="3"/>
+  <ellipse cx="918" cy="533" rx="49" ry="49" fill="#384D61" stroke="#617688" stroke-width="2"/>
+  <ellipse cx="918" cy="533" rx="40" ry="40" fill="#213749" stroke="#16293B" stroke-width="2.4"/>
+  <path d="M 946.1 533 L 927.9 533" fill="none" stroke="#FFFFFF" stroke-width="2.405"/>
+  <path d="M 939.6 527.15 L 946.1 533 L 939.6 538.85" fill="none" stroke="#FFFFFF" stroke-width="2.405"/>
+  <path d="M 889.9 533 L 908.1 533" fill="none" stroke="#FFFFFF" stroke-width="2.405"/>
+  <path d="M 896.4 538.85 L 889.9 533 L 896.4 527.15" fill="none" stroke="#FFFFFF" stroke-width="2.405"/>
+  <ellipse cx="918" cy="533" rx="4" ry="4" fill="#FFFFFF"/>
+</g>
+</g>
+<g id="driver-controls">
+  <path d="M 347 220 L 476 220" fill="none" stroke="#FFFFFF" stroke-width="8.5"/>
+  <path d="M 347 220 L 476 220" fill="none" stroke="#006F70" stroke-width="3.2"/>
+  <ellipse cx="476" cy="220" rx="7.5" ry="7.5" fill="#006F70" stroke="#FFFFFF" stroke-width="2.5"/>
+  <path d="M 347 327 L 390 327 L 442 271 L 462 271" fill="none" stroke="#FFFFFF" stroke-width="8.5"/>
+  <path d="M 347 327 L 390 327 L 442 271 L 462 271" fill="none" stroke="#006F70" stroke-width="3.2"/>
+  <ellipse cx="462" cy="271" rx="7.5" ry="7.5" fill="#006F70" stroke="#FFFFFF" stroke-width="2.5"/>
+  <path d="M 347 430 L 382 430 L 442 343 L 615 343" fill="none" stroke="#FFFFFF" stroke-width="8.5"/>
+  <path d="M 347 430 L 382 430 L 442 343 L 615 343" fill="none" stroke="#006F70" stroke-width="3.2"/>
+  <ellipse cx="615" cy="343" rx="7.5" ry="7.5" fill="#006F70" stroke="#FFFFFF" stroke-width="2.5"/>
+  <path d="M 347 655 L 447 655 L 548 602 L 618 567" fill="none" stroke="#FFFFFF" stroke-width="8.5"/>
+  <path d="M 347 655 L 447 655 L 548 602 L 618 567" fill="none" stroke="#006F70" stroke-width="3.2"/>
+  <ellipse cx="618" cy="567" rx="7.5" ry="7.5" fill="#006F70" stroke="#FFFFFF" stroke-width="2.5"/>
+  <path d="M 1237 220 L 1108 220" fill="none" stroke="#FFFFFF" stroke-width="8.5"/>
+  <path d="M 1237 220 L 1108 220" fill="none" stroke="#006F70" stroke-width="3.2"/>
+  <ellipse cx="1108" cy="220" rx="7.5" ry="7.5" fill="#006F70" stroke="#FFFFFF" stroke-width="2.5"/>
+  <path d="M 1237 327 L 1194 327 L 1142 271 L 1122 271" fill="none" stroke="#FFFFFF" stroke-width="8.5"/>
+  <path d="M 1237 327 L 1194 327 L 1142 271 L 1122 271" fill="none" stroke="#006F70" stroke-width="3.2"/>
+  <ellipse cx="1122" cy="271" rx="7.5" ry="7.5" fill="#006F70" stroke="#FFFFFF" stroke-width="2.5"/>
+  <path d="M 1237 655 L 1137 655 L 1036 602 L 966 567" fill="none" stroke="#FFFFFF" stroke-width="8.5"/>
+  <path d="M 1237 655 L 1137 655 L 1036 602 L 966 567" fill="none" stroke="#006F70" stroke-width="3.2"/>
+  <ellipse cx="966" cy="567" rx="7.5" ry="7.5" fill="#006F70" stroke="#FFFFFF" stroke-width="2.5"/>
+  <path d="M 1237 430 L 1198 430 L 1135 324 L 1075 324 L 1066 332" fill="none" stroke="#FFFFFF" stroke-width="8.5"/>
+  <path d="M 1237 430 L 1198 430 L 1135 324 L 1075 324 L 1066 332" fill="none" stroke="#006F70" stroke-width="3.2"/>
+  <ellipse cx="1066" cy="332" rx="7.5" ry="7.5" fill="#006F70" stroke="#FFFFFF" stroke-width="2.5"/>
+  <path d="M 1237 539 L 1145 539 L 1073 526 L 1008 526 L 976 486 L 976 453" fill="none" stroke="#FFFFFF" stroke-width="8.5"/>
+  <path d="M 1237 539 L 1145 539 L 1073 526 L 1008 526 L 976 486 L 976 453" fill="none" stroke="#006F70" stroke-width="3.2"/>
+  <ellipse cx="976" cy="453" rx="7.5" ry="7.5" fill="#006F70" stroke="#FFFFFF" stroke-width="2.5"/>
+  <text x="58" y="210" font-size="21.5" font-weight="700" fill="#006F70" text-anchor="start">L2   /   HOLD</text>
+  <text x="58" y="245" font-size="30" font-weight="700" fill="#10283C" text-anchor="start">Reverse intake</text>
+  <text x="58" y="274" font-size="22" font-weight="400" fill="#344D60" text-anchor="start">Pull past halfway.</text>
+  <text x="58" y="319" font-size="21.5" font-weight="700" fill="#006F70" text-anchor="start">L1   /   HOLD</text>
+  <text x="58" y="354" font-size="30" font-weight="700" fill="#10283C" text-anchor="start">20% speed</text>
+  <text x="58" y="383" font-size="22" font-weight="400" fill="#344D60" text-anchor="start">Overrides R1.</text>
+  <text x="58" y="428" font-size="21.5" font-weight="700" fill="#006F70" text-anchor="start">SHARE   /   TAP</text>
+  <text x="58" y="463" font-size="30" font-weight="700" fill="#10283C" text-anchor="start">Reset heading</text>
+  <text x="58" y="492" font-size="22" font-weight="400" fill="#344D60" text-anchor="start">Set forward to the way</text>
+  <text x="58" y="519" font-size="22" font-weight="400" fill="#344D60" text-anchor="start">the robot faces now.</text>
+  <text x="58" y="628" font-size="21.5" font-weight="700" fill="#006F70" text-anchor="start">LEFT STICK</text>
+  <text x="58" y="663" font-size="30" font-weight="700" fill="#10283C" text-anchor="start">Drive &amp; strafe</text>
+  <text x="58" y="692" font-size="22" font-weight="400" fill="#344D60" text-anchor="start">Up or down to drive.</text>
+  <text x="58" y="719" font-size="22" font-weight="400" fill="#344D60" text-anchor="start">Left or right to strafe.</text>
+  <text x="1250" y="210" font-size="21.5" font-weight="700" fill="#006F70" text-anchor="start">R2   /   HOLD</text>
+  <text x="1250" y="245" font-size="30" font-weight="700" fill="#10283C" text-anchor="start">Intake</text>
+  <text x="1250" y="274" font-size="22" font-weight="400" fill="#344D60" text-anchor="start">Pull past halfway.</text>
+  <text x="1250" y="319" font-size="21.5" font-weight="700" fill="#006F70" text-anchor="start">R1   /   HOLD</text>
+  <text x="1250" y="354" font-size="30" font-weight="700" fill="#10283C" text-anchor="start">40% speed</text>
+  <text x="1250" y="383" font-size="22" font-weight="400" fill="#344D60" text-anchor="start">Release for full speed.</text>
+  <text x="1250" y="428" font-size="21.5" font-weight="700" fill="#006F70" text-anchor="start">TRIANGLE   /   TAP</text>
+  <text x="1250" y="463" font-size="30" font-weight="700" fill="#10283C" text-anchor="start">Switch drive mode</text>
+  <text x="1250" y="492" font-size="22" font-weight="400" fill="#344D60" text-anchor="start">Robot or field oriented.</text>
+  <text x="1250" y="537" font-size="21.5" font-weight="700" fill="#006F70" text-anchor="start">SQUARE   /   INIT ONLY</text>
+  <text x="1250" y="572" font-size="30" font-weight="700" fill="#10283C" text-anchor="start">Re-zero turret</text>
+  <text x="1250" y="601" font-size="22" font-weight="400" fill="#344D60" text-anchor="start">Line up at home first.</text>
+  <text x="1250" y="646" font-size="21.5" font-weight="700" fill="#006F70" text-anchor="start">RIGHT STICK</text>
+  <text x="1250" y="681" font-size="30" font-weight="700" fill="#10283C" text-anchor="start">Turn</text>
+  <text x="1250" y="710" font-size="22" font-weight="400" fill="#344D60" text-anchor="start">Move left or right.</text>
+</g>
+<g id="drive-modes">
+  <rect x="58" y="770" width="1468" height="241" rx="22" fill="#E1F5F1"/>
+  <text x="88" y="816" font-size="23" font-weight="700" fill="#006F70" text-anchor="start">WHAT DOES STICK UP DO?</text>
+  <text x="1495" y="816" font-size="23" font-weight="700" fill="#006F70" text-anchor="end">Tap Triangle to switch</text>
+  <path d="M 89 837 L 1495 837" fill="none" stroke="#ADCFCF" stroke-width="2.5"/>
+  <path d="M 790 862 L 790 985" fill="none" stroke="#ADCFCF" stroke-width="2.5"/>
+  <rect x="104" y="867" width="131" height="121" rx="12" fill="#FFFFFF"/>
+  <rect x="127" y="894" width="26" height="12" rx="3" fill="#10283C"/>
+  <rect x="162" y="894" width="26" height="12" rx="3" fill="#10283C"/>
+  <rect x="127" y="951" width="26" height="12" rx="3" fill="#10283C"/>
+  <rect x="162" y="951" width="26" height="12" rx="3" fill="#10283C"/>
+  <rect x="127" y="904" width="62" height="49" rx="5" fill="#10283C"/>
+  <path d="M 189 912 L 206 928 L 189 944 Z" fill="#10283C"/>
+  <path d="M 221.4 928 L 176.6 928" fill="none" stroke="#FFFFFF" stroke-width="11.2"/>
+  <path d="M 205.4 913.6 L 221.4 928 L 205.4 942.4" fill="none" stroke="#FFFFFF" stroke-width="11.2"/>
+  <path d="M 221.4 928 L 176.6 928" fill="none" stroke="#006F70" stroke-width="5.92"/>
+  <path d="M 205.4 913.6 L 221.4 928 L 205.4 942.4" fill="none" stroke="#006F70" stroke-width="5.92"/>
+  <text x="270" y="897" font-size="34" font-weight="700" fill="#10283C" text-anchor="start">Robot-centric</text>
+  <text x="270" y="937" font-size="26" font-weight="400" fill="#344D60" text-anchor="start">Drive toward the robot’s nose.</text>
+  <text x="270" y="970" font-size="26" font-weight="400" fill="#344D60" text-anchor="start">This is the starting mode.</text>
+  <rect x="834" y="867" width="131" height="121" rx="12" fill="#FFFFFF"/>
+  <rect x="857" y="894" width="26" height="12" rx="3" fill="#10283C"/>
+  <rect x="892" y="894" width="26" height="12" rx="3" fill="#10283C"/>
+  <rect x="857" y="951" width="26" height="12" rx="3" fill="#10283C"/>
+  <rect x="892" y="951" width="26" height="12" rx="3" fill="#10283C"/>
+  <rect x="857" y="904" width="62" height="49" rx="5" fill="#10283C"/>
+  <path d="M 919 912 L 936 928 L 919 944 Z" fill="#10283C"/>
+  <path d="M 894 878.3 L 894 921.7" fill="none" stroke="#FFFFFF" stroke-width="10.85"/>
+  <path d="M 880.05 893.8 L 894 878.3 L 907.95 893.8" fill="none" stroke="#FFFFFF" stroke-width="10.85"/>
+  <path d="M 894 878.3 L 894 921.7" fill="none" stroke="#006F70" stroke-width="5.735"/>
+  <path d="M 880.05 893.8 L 894 878.3 L 907.95 893.8" fill="none" stroke="#006F70" stroke-width="5.735"/>
+  <text x="1000" y="897" font-size="34" font-weight="700" fill="#10283C" text-anchor="start">Field-centric</text>
+  <text x="1000" y="937" font-size="26" font-weight="400" fill="#344D60" text-anchor="start">Drive toward the heading set</text>
+  <text x="1000" y="970" font-size="26" font-weight="400" fill="#344D60" text-anchor="start">at Start or with Share.</text>
+</g>
+<g id="intake-priority">
+  <text x="59" y="1065" font-size="31" font-weight="700" fill="#10283C" text-anchor="start">Intake paused?</text>
+  <text x="359" y="1065" font-size="25" font-weight="400" fill="#344D60" text-anchor="start">Feeds take priority. To collect again after a tag shot, press Share on Gamepad 2.</text>
+  <text x="59" y="1113" font-size="31" font-weight="700" fill="#10283C" text-anchor="start">Short rumble</text>
+  <text x="359" y="1113" font-size="25" font-weight="400" fill="#344D60" text-anchor="start">The gate was commanded open. Check wheel readiness separately.</text>
+</g>
+<g id="footer">
+  <path d="M 58 1147 L 1526 1147" fill="none" stroke="#C0CDD6" stroke-width="2.2"/>
+  <text x="58" y="1187" font-size="22" font-weight="700" fill="#344D60" text-anchor="start">Before Start, select Red or Blue for your alliance and face midfield.</text>
+  <text x="1526" y="1187" font-size="19" font-weight="700" fill="#536879" text-anchor="end">DEC 14   /   EXPLICIT SHOT PRESETS</text>
+</g>
+</svg>

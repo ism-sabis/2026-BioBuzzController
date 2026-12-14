@@ -3,6 +3,20 @@
 Choose `BioBuzz TeleOp - Red` or `BioBuzz TeleOp - Blue` for your alliance. Gamepad 1 drives the
 robot. Gamepad 2 controls the mechanisms. Gamepad 2 has two layers selected by its left trigger.
 
+See the [PlayStation diagrams and printable sheets](../docs/README.md). This build has the
+slide and ramp disabled. The instructions for those mechanisms apply only when enabled in
+`RobotConfig`.
+
+## Quick shot sequence
+
+1. Choose the correct alliance before INIT. On Gamepad 2, hold LT and tap D-pad up for the
+   tag preset. Either order works while both buttons overlap. Holding LT first avoids a
+   manual intake command in the base layer.
+2. Confirm the preset and wheel reference at the top of telemetry. Release LT and D-pad up,
+   then tap A for one ball or B for two. A button pressed while LT is held requires a new tap.
+3. In `WAIT_READY`, Gamepad 2 Back cancels the queue, stops the wheels and resets trim to
+   1.00. Select a preset again before the next A/B request.
+
 ## Gamepad 1
 
 ### During TeleOp
@@ -20,8 +34,9 @@ robot. Gamepad 2 controls the mechanisms. Gamepad 2 has two layers selected by i
 | Back | Reset the IMU heading reference |
 | Start (hold) | Bypass the Flower lockout, if that lockout is enabled in `RobotConfig` |
 
-Gamepad 1 trigger control works during either Gamepad 2 layer, but yields to Gamepad 2 feed controls:
-Gamepad 1 triggers are ignored while a Gamepad 2 timed or continuous feed is requested or active.
+Gamepad 1 triggers work in either layer and yield to a requested or active Gamepad 2 feed.
+While the tag preset holds the gate open, Gamepad 1 forward intake stays off. Use A/B to
+feed or Gamepad 2 Back to collect again.
 Gamepad 2's manual intake D-pad also takes priority if both drivers command intake. If both Gamepad 1
 triggers are held past the threshold, neither direction is commanded. Face buttons other than Y have no active drive action.
 
@@ -29,7 +44,7 @@ triggers are held past the threshold, neither direction is commanded. Face butto
 
 | Control | Action |
 | --- | --- |
-| X | Re-zero the slide encoder and set the turret's current position to zero; retract the slide first |
+| X | Set the current turret position to zero. If the slide is enabled, retract it first to re-zero its encoder. |
 
 TeleOp starts in robot-centric mode. At start, the IMU heading is reset; if you switch to
 field-centric mode with Y, the direction the robot faced at start is field-forward.
@@ -40,8 +55,8 @@ The base layer is active when Gamepad 2's left trigger is at or below 50%.
 
 | Control | Action |
 | --- | --- |
-| A | Start a one-ball feed |
-| B | Start a two-ball feed |
+| A / Cross | Feed one ball using the active preset |
+| B / Circle | Feed two balls using the active preset |
 | X / Square | Decrease the TA shooter-power multiplier by 0.05 |
 | Y / Triangle | Increase the TA shooter-power multiplier by 0.05 |
 | Left bumper (LB) | Manually turn the turret left when chassis Limelight aiming is disabled |
@@ -51,14 +66,16 @@ The base layer is active when Gamepad 2's left trigger is at or below 50%.
 | D-pad up | Flower off: run intake inward. Flower on: select and spin at 2000 RPM. |
 | D-pad down | Flower off: run intake in reverse. Flower on: select and spin at 1000 RPM. |
 | D-pad right | Toggle Flower mode |
-| D-pad left | Toggle the ramp between stow and deployed |
-| Back | Cancel feeding, stop shooter and intake; close a TA-held gate, otherwise leave it in place; stop manual slide/turret power |
+| D-pad left | Toggle the ramp when enabled |
+| Back / Share | Stop the shooter and intake, cancel feeding, reset trim and close a tag-held or reversing gate |
 
-L3 reverse also works in the LT layer. It cancels any queued or continuous feed and stops the
-forward shooter command; Back takes priority and closes the gate if reversing.
+L3 reverse also works in the LT layer. It cancels any queued feed and stops the
+forward shooter command. Back takes priority and closes the gate if reversing.
 
-A/B use the currently selected shooter preset. Motors run at open-loop power, with the faster
-wheel's power trimmed to reduce the RPM difference. Max-power mode runs both at full power for two
+A/B require an active preset. At startup, after Back or reverse, or after a failed tag selection,
+select a new preset first. R3, LT + D-pad down and the Flower presets remain available when
+there is no tag. The wheels use open-loop power. The faster wheel's power is trimmed
+to reduce the RPM difference. Max-power mode runs both at full power for two
 seconds, then keeps the slower wheel at full power and trims the faster one. Feeding still waits
 until both measured speeds meet the readiness threshold and are close together. The other presets
 approximate power as the selected RPM divided by the 6000 RPM reference; actual RPM may differ.
@@ -86,15 +103,16 @@ are disabled while chassis Limelight aiming is enabled.
 
 | Control | Action |
 | --- | --- |
-| Left stick Y | Move the slide: push up to extend, pull down to retract. The slide is software-limited; releasing rebases its target to the current position. |
+| Left stick Y | When the slide is enabled, push up to extend or pull down to retract. Releasing the stick holds the current position. |
 | Right stick Y | Adjust hood position: push up to raise, pull down to lower. The command is clamped to the configured servo limits. |
 | D-pad right | Open the gate manually |
-| D-pad left | Close the gate manually |
+| D-pad left | Close the gate manually unless the tag preset is holding it open |
 | D-pad up | Use current or last-seen alliance-tag TA to set hood and shooter and open the gate |
 | D-pad down | Run at full power, then trim the faster wheel to match (gate is not moved) |
 | Left bumper (LB) | Manually turn the turret left |
 | Right bumper (RB) | Manually turn the turret right |
-| Back | Cancel feeding, stop shooter and intake; close a TA-held gate, otherwise leave it in place; stop manual slide/turret power |
+| X / Square, Y / Triangle | Lower or raise the tag multiplier by 0.05 |
+| Back / Share | Stop the shooter and intake, cancel feeding, reset trim and close a tag-held or reversing gate |
 
 Manual gate control does not run the intake. Max-power mode never moves the gate: it stays open or closed
 exactly as it was. It does not start a feed or run the intake. If a D-pad up/down power command and a left/right gate command are
@@ -102,14 +120,18 @@ pressed together, the power command takes priority. If D-pad left and right are 
 gate, left/close wins. Changing shooter mode cancels any queued feed. LT + D-pad up uses
 the current or last valid alliance tag's TA, starts the shooter, and opens the gate without
 running the intake. Shooter and TA-held gate remain on until Back. The preset cannot be selected
-if no valid alliance tag has been seen this OpMode. Telemetry labels last-seen TA and its age. TA outside the
+if no valid alliance tag has been seen this OpMode. A failed request stops the wheels, cancels
+the queue and closes the gate. Telemetry labels last-seen TA and its age. TA outside the
 calibrated range uses the nearest endpoint. D-pad down selects max power. The recommendation's RPM
 value is an open-loop reference; feeding still waits for the existing measured-RPM readiness check.
 After a successful TA preset, the gate stays open through feed sequences and manual gate commands;
 Gamepad 2 Back stops the shooter and closes the gate. The preset remains selected if the tag is
 lost, and A/B can still request a feed. Square and Triangle adjust the TA multiplier in either
 layer; it starts at 1.00, updates a running TA preset immediately, and applies to future selections.
-Changing the multiplier does not start a stopped shooter.
+Changing the multiplier does not start a stopped shooter. When a TA preset is active,
+the multiplier stops increasing at full power. Lowering it to zero cancels a queued feed.
+Back resets it to 1.00. The shot preset row shows the base RPM. Read the adjusted reference
+on the wheel RPM row.
 Shooter power is capped at full power. When both wheels meet the RPM readiness and matching
 checks, the Driver Station shows `READY TO SHOOT (wheels)`; this indicates wheel readiness, not
 whether the turret is aimed. Gamepad 1 vibrates each time the gate is commanded open, regardless
@@ -123,17 +145,15 @@ lower travel; BRAKE is used only near the upper end (1500 ticks on, 1450 ticks o
 
 ## Shared behavior and priorities
 
-- Gamepad 2 Back takes priority in both layers. It shuts down the launcher/feed sequence, leaves
-  the gate in its current position, stops manual slide/turret power, and rebases their targets to
-  their current readings. It does not retract the slide or stow the ramp; the hood target, ramp
-  position, and Flower mode toggle remain as set. If Back interrupts Y, release Y before starting
-  continuous feeding again.
+- Gamepad 2 Back takes priority in both layers. It stops the wheels, intake and manual
+  slide/turret power. It cancels queued feeds and resets the multiplier to 1.00. It closes
+  a tag-held or reversing gate and otherwise preserves gate position. The hood, ramp and
+  Flower mode stay as set. Select a new preset before feeding again.
 - Gamepad 2 left trigger switches layers; right trigger has no TeleOp action.
-- Gamepad 2 feed requests and active timed/continuous feeds take priority over Gamepad 1 triggers;
-  those triggers do not interrupt feeding. Gamepad 2 manual intake D-pad input also takes priority
+- Gamepad 2 feed requests and active timed feeds take priority over Gamepad 1 triggers.
+  Those triggers do not interrupt feeding. Gamepad 2 manual intake D-pad input also takes priority
   over Gamepad 1 triggers. Gamepad 2 Back stops the intake regardless of Gamepad 1 trigger input.
-- Switching to the left-trigger layer or holding Start ends continuous feeding and closes the gate.
-- Holding Gamepad 2 Start suppresses A/B/X/Y feed requests so the controller can be paired.
+- Holding Gamepad 2 Start suppresses A/B feeds and X/Y adjustments so the controller can be paired.
 - When turret bumper jog is enabled, holding both Gamepad 2 bumpers commands zero turret power.
 - With chassis Limelight aiming enabled, the turret bumper jog is disabled; the whole robot turns
   to the tag unless Gamepad 1 is commanding turn.
