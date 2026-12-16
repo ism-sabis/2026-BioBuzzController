@@ -239,7 +239,7 @@ public final class RobotConfig {
     // ---- Feeding ----
     public static double FEED_OPEN_SECONDS = 0.22;
     public static double FEED_GAP_SECONDS = 0.16;
-    /** Intake power used for manual D-pad control and timed feed pulses. */
+    /** Intake power used for manual controls and both motors during timed feed pulses. */
     public static double INTAKE_POWER = 0.80;
 
     // ---- Flower lockout ----

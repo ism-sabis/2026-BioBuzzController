@@ -281,7 +281,7 @@ public final class Shooter {
         feed.update(spinning && ready(), nowSeconds, feedOpenSeconds, feedGapSeconds);
         robot.launcherGate.setPosition(Ramp.clamp01((forceGateOpen || gateOpen())
                 ? RobotConfig.GATE_OPEN : RobotConfig.GATE_CLOSED));
-        robot.intake.setPower((continuousFeeding && ready() || feed.gateOpen())
+        robot.setIntakePower((continuousFeeding && ready() || feed.gateOpen())
                 ? RobotConfig.INTAKE_POWER : 0.0);
     }
 

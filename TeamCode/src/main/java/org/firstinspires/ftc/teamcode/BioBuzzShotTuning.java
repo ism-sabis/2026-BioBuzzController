@@ -213,7 +213,7 @@ public final class BioBuzzShotTuning extends OpMode {
 
     private void applyManualIntake() {
         if (gamepad2.back) {
-            robot.intake.setPower(0.0);
+            robot.setIntakePower(0.0);
             return;
         }
         if (shooter.isContinuousFeeding() || shooter.feedState() != FeedSequencer.State.IDLE) {
@@ -221,7 +221,7 @@ public final class BioBuzzShotTuning extends OpMode {
         }
         double intake = MecanumMath.deadband(gamepad2.left_trigger - gamepad2.right_trigger,
                 RobotConfig.STICK_DEADBAND);
-        robot.intake.setPower(intake * RobotConfig.INTAKE_POWER);
+        robot.setIntakePower(intake * RobotConfig.INTAKE_POWER);
     }
 
     private void updateTelemetry() {
@@ -260,11 +260,12 @@ public final class BioBuzzShotTuning extends OpMode {
                 shooter.rightRpm(), shooter.leftRpm(), rpmReference, shooter.ready());
         telemetry.addData("Shooter power R/L", "%.2f / %.2f",
                 robot.shooterRight.getPower(), robot.shooterLeft.getPower());
-        telemetry.addData("Shooter / intake", "%s / %.2f power",
-                shooter.isSpinning() ? "spinning" : "stopped", robot.intake.getPower());
+        telemetry.addData("Shooter / intake main, last row", "%s / %.2f, %.2f power",
+                shooter.isSpinning() ? "spinning" : "stopped",
+                robot.intakeMain.getPower(), robot.intake.getPower());
         telemetry.addData("Controls", "G1 drive; G2 D-pad up/down RPM, right/left hood");
         telemetry.addLine("Turret bumpers work only with chassis Limelight aim disabled.");
-        telemetry.addLine("G2 LT intake, RT outtake; Y shooter toggle; A/B/X feed; Back stops");
+        telemetry.addLine("G2 LT both intakes in, RT reverse; Y shooter; A/B/X feed; Back stops");
         telemetry.update();
     }
 

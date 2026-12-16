@@ -17,7 +17,7 @@ public class EncoderCheck extends OpMode {
     private static final String[] NAMES = {
             "frontLeft (Expansion 0)", "backLeft (Expansion 1)",
             "intake (Expansion 2)", "shooterLeft (Expansion 3)",
-            "backboardSlide (Control 0)", "shooterRight (Control 1)",
+            "intakeMain (Control 0)", "shooterRight (Control 1)",
             "backRight (Control 2)", "frontRight (Control 3)"
     };
 
@@ -41,8 +41,7 @@ public class EncoderCheck extends OpMode {
                 hardwareMap.get(DcMotorEx.class, "backLeft"),
                 hardwareMap.get(DcMotorEx.class, "intake"),
                 hardwareMap.get(DcMotorEx.class, "shooterLeft"),
-                RobotConfig.BACKBOARD_ENABLED
-                        ? hardwareMap.get(DcMotorEx.class, "backboardSlide") : null,
+                hardwareMap.get(DcMotorEx.class, "intakeMain"),
                 hardwareMap.get(DcMotorEx.class, "shooterRight"),
                 hardwareMap.get(DcMotorEx.class, "backRight"),
                 hardwareMap.get(DcMotorEx.class, "frontRight")
@@ -54,7 +53,7 @@ public class EncoderCheck extends OpMode {
         motors[1].setDirection(DcMotor.Direction.REVERSE);
         motors[2].setDirection(DcMotor.Direction.FORWARD);
         motors[3].setDirection(DcMotor.Direction.REVERSE);
-        if (motors[4] != null) motors[4].setDirection(DcMotor.Direction.REVERSE);
+        motors[4].setDirection(DcMotor.Direction.FORWARD);
         motors[5].setDirection(DcMotor.Direction.FORWARD);
         motors[6].setDirection(DcMotor.Direction.REVERSE);
         motors[7].setDirection(DcMotor.Direction.REVERSE);
@@ -110,8 +109,8 @@ public class EncoderCheck extends OpMode {
                 motors[6].getCurrentPosition());
         telemetry.addData("Intake / shooterLeft", "%d / %d", motors[2].getCurrentPosition(),
                 motors[3].getCurrentPosition());
-        telemetry.addData("Slide / shooterRight", "%s / %d",
-                motors[4] == null ? "disabled" : Integer.toString(motors[4].getCurrentPosition()),
+        telemetry.addData("Intake main / shooterRight", "%d / %d",
+                motors[4].getCurrentPosition(),
                 motors[5].getCurrentPosition());
         telemetry.update();
     }

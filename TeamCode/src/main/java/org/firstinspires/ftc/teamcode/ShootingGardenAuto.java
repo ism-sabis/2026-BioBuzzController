@@ -75,7 +75,7 @@ public abstract class ShootingGardenAuto extends BioBuzzParkingAuto {
                         resumeAt = now + RECOVERY_SECONDS;
                     }
                 }
-                robot.intake.setPower(feeding ? RobotConfig.INTAKE_POWER : 0.0);
+                robot.setIntakePower(feeding ? RobotConfig.INTAKE_POWER : 0.0);
                 telemetry.addData("Shooting", "%d / 4; %s", shots,
                         feeding ? "feeding" : shots == 0 ? "initial spin-up" : "recovering");
                 telemetry.addData("Shot setting", selected ? "alliance tag TA" : "fallback 5500 RPM, hood 0.41");
@@ -88,7 +88,7 @@ public abstract class ShootingGardenAuto extends BioBuzzParkingAuto {
                 idle();
             }
             if (shots != 4 || !opModeIsActive() || gamepad1.back) return false;
-            robot.intake.setPower(0.0);
+            robot.setIntakePower(0.0);
             shooter.shutDown();
             shooter.setManualGate(false);
             shooter.update(getRuntime());

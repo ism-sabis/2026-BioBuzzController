@@ -14,10 +14,10 @@ called *starting estimates* below must be measured before relying on them near a
 | Mechanism | Current role in the code | Main control concept |
 | --- | --- | --- |
 | Mecanum drive | Four independently driven wheels | Field centric or robot centric open-loop mixing, slow mode, stick deadband |
-| Backboard slide | A linear mechanism named `backboardSlide` | Encoder-referenced extension with a software travel cap |
+| Backboard slide | Disabled; its former motor port is now `intakeMain` | No slide control is active in the current hardware map |
 | Turret | Axon MAX CR servo on servo port 3 with analog feedback on Control Hub input 0 | Unwrapped analog position with 3.2:1 servo-to-50T overdrive and 50T:128T output gearing; current position is zero at OpMode init |
 | Shooter | `shooterRight` and `shooterLeft` motors | Open-loop power with cross-wheel RPM matching; max-power mode captures both wheels for feed readiness |
-| Intake and gate | Ball transfer into the paired shooter wheels | Timed feed pulses or hold-to-feed; manual gate control in the second Gamepad 2 layer |
+| Intake and gate | `intakeMain` feeds the first three rows; `intake` feeds the last row | Manual stage controls or both-motor feed pulses into the paired shooter wheels |
 | Ramp | Two mirrored five-turn positional servos | Zero stow targets; paired level targets represent 115 degrees at the 48T gears |
 | Hood | One servo | TeleOp and Tuning jog within the 0-to-0.6 software range |
 | Odometry | Left and right pods configured as digital devices | Inputs are mapped; pod encoder counts are not decoded yet |
@@ -168,7 +168,7 @@ CAD-derived scale is superseded. Recheck a small move from home and confirm dire
 expanding the turret test range.
 
 `EncoderCheck` can be used after reseating the encoder leads with power off. It does not reset motor
-encoders or move servos. It reports raw counts for the four drive motors, intake, launcher, slide,
+encoders or move servos. It reports raw counts for the four drive motors, both intake motors, launcher, slide,
 and turret, and gives only the selected motor a 0.18-power pulse for 0.20 seconds. The robot must be
 supported with the drive wheels clear; keep the launcher, slide, turret, and intake paths clear.
 
@@ -189,7 +189,7 @@ numbers; configuration names preserve the reported camel case.
 | Expansion Hub | Servo 1 | `rampLeft` |
 | Expansion Hub | Servo 5 | `launcherGate` |
 | Expansion Hub | Digital 0 | `odometryLeft` |
-| Control Hub | Motor 0 | `backboardSlide` |
+| Control Hub | Motor 0 | `intakeMain` |
 | Control Hub | Motor 1 | `turret` |
 | Control Hub | Motor 2 | `backRight` |
 | Control Hub | Motor 3 | `frontRight` |
@@ -208,10 +208,12 @@ but pod encoder counts are not decoded from them yet.
 
 ## Hardware contract
 
-Every device below except `limelight` is required by `RobotHardware` and must have the exact Robot
-Configuration name. If a required device is absent or has another device class, the OpMode stops at
-init with one error listing the missing names. The Limelight 3A is optional until it is added to the
-Robot Configuration as `limelight`.
+The drive motors, both intake motors, shooter motors, turret, gate, hood, IMU and odometry devices
+are required by `RobotHardware` and must have the exact Robot Configuration name. The slide and
+ramp motors/servos are conditional on their `RobotConfig` enable flags; the slide is disabled because
+its former Control Hub Motor 0 port is now mapped as `intakeMain`. If a required device is absent or
+has another device class, the OpMode stops at init with one error listing the missing names. The
+Limelight 3A is optional until it is added to the Robot Configuration as `limelight`.
 
 | Configuration name | SDK type | Startup setup | Current use |
 | --- | --- | --- | --- |
@@ -219,10 +221,11 @@ Robot Configuration as `limelight`.
 | `frontRight` | `DcMotorEx` | Direction reversed; `RUN_WITHOUT_ENCODER` | Mecanum drive |
 | `backLeft` | `DcMotorEx` | Direction reversed; `RUN_WITHOUT_ENCODER` | Mecanum drive |
 | `backRight` | `DcMotorEx` | Direction reversed; `RUN_WITHOUT_ENCODER` | Mecanum drive |
-| `intake` | `DcMotorEx` | `RUN_WITHOUT_ENCODER` | Gamepad 2 layer 1 D-pad control and timed feed pulses |
+| `intakeMain` | `DcMotorEx` | `RUN_WITHOUT_ENCODER` | First three intake rows; Gamepad 1 triggers and both-motor feed controls |
+| `intake` | `DcMotorEx` | `RUN_WITHOUT_ENCODER` | Last intake row; Gamepad 1 bumpers and both-motor feed controls |
 | `turretServo` | `CRServo` | Control Hub servo port 3; starts stopped | Manual, profiled position, Flower, and Limelight turret rotation |
 | `turretAngle` | `AnalogInput` | Control Hub analog input 0; zeroed relative to the current reading at OpMode init | Multi-turn turret angle feedback |
-| `backboardSlide` | `DcMotorEx` | Reversed direction; encoder reset on first init, then `RUN_USING_ENCODER`; zero-power mode floats at home/lower travel and brakes near the top | Slide position and manual motion; positive ticks mean extension |
+| `backboardSlide` | `DcMotorEx` | Only required when `BACKBOARD_ENABLED` is true | Disabled; the former motor port is now configured as `intakeMain` |
 | `shooterRight` | `DcMotorEx` | `RUN_WITHOUT_ENCODER`, reversed direction; zero-power behavior `FLOAT` | Right flywheel power and RPM measurement |
 | `shooterLeft` | `DcMotorEx` | `RUN_WITHOUT_ENCODER`, reversed direction; zero-power behavior `FLOAT` | Left flywheel power and RPM measurement |
 | `rampLeft` | `Servo` | Reversed direction; positioned at `RAMP_LEFT_STOW` (`0.0`) during init | Left side of ramp |
@@ -301,13 +304,13 @@ The current slide and turret limits are software checks. They do not detect a ja
 | --- | --- |
 | Left stick | Forward/back and strafe |
 | Right stick X | Manual turn; if centered and translation sticks are neutral, Limelight turns the chassis when enabled |
-| Hold `RB` | Slow mode (`DRIVE_SLOW_SCALE`, currently 40% speed) |
-| Hold `LB` | Super slow mode at half the slow scale; takes priority over RB (currently 20%) |
-| Hold `RT` past 50% | Run intake inward at configured manual intake power |
-| Hold `LT` past 50% | Run intake outward/reverse at configured manual intake power |
+| Hold `RB` | Run the older last-row intake inward; also slow mode (`DRIVE_SLOW_SCALE`, currently 40% speed) |
+| Hold `LB` | Run the older last-row intake in reverse; also super slow mode at half the slow scale (currently 20%) |
+| Hold `RT` past 50% | Run `intakeMain` (first three rows) inward |
+| Hold `LT` past 50% | Run `intakeMain` in reverse |
 | `Y` | Toggle field centric / robot centric; starts robot centric |
 | `Back` | Reset field centric heading: the direction the robot faces now becomes field-forward |
-| During init, `X` | Re-zero the slide encoder and set the current turret angle to 0 degrees; retract the slide first |
+| During init, `X` | Set the current turret angle to 0 degrees; slide re-zero is available only when a separate slide motor is installed and enabled |
 | `Start` | Bypass Flower's time lockout while held, if that lock is enabled |
 
 Field centric mode resets IMU yaw when TeleOp starts, making the direction the robot faces at
@@ -325,9 +328,9 @@ clears the saved choice.
 | Input | Behavior |
 | --- | --- |
 | Hold `LT` | Select Layer 2 (trigger threshold 50%); release for Layer 1 |
-| Layer 1: `A` / `B` / `X` | Feed 1 / 2 / 3 balls at the selected shooter RPM target |
+| Layer 1: `A` / `B` / `X` | Feed 1 / 2 / 3 balls at the selected shooter RPM target; both intake motors run during feed pulses |
 | Layer 1: hold `Y` | Run both shooter wheels; wait for both to reach RPM before feeding continuously |
-| Layer 1: D-pad up/down | Flower off: run intake inward/reverse; Flower on: select 2000/1000 RPM shooter target |
+| Layer 1: D-pad up/down | Flower off: run both intake motors inward/reverse; Flower on: select 2000/1000 RPM shooter target |
 | Layer 1: D-pad right/left | Toggle Flower / toggle ramp |
 | `LB` / `RB` in either layer | Manually turn turret counterclockwise / clockwise when chassis Limelight aiming is disabled |
 | Layer 2: left stick Y | Manually extend/retract the slide |
@@ -335,15 +338,16 @@ clears the saved choice.
 | Layer 2: D-pad right/left | Open/close the gate (no RPM interlock) |
 | Layer 2: D-pad up | Use current or last-seen TA for the hood and shooter, and open the gate; intake is separate |
 | Layer 2: D-pad down | Run both at full power, then trim the faster wheel to match |
-| `Back` in either layer | Cancel feed, close a TA-held gate, stop intake and launcher, and block other Gamepad 2 actions |
+| `Back` in either layer | Cancel feed, close a TA-held gate, stop both intake motors and launcher, and block other Gamepad 2 actions |
 | `Start` | Suppress A/B/X/Y feed requests while held |
 | Right trigger | Unused |
 
-Gamepad 1 trigger intake works in either Gamepad 2 layer only when no Gamepad 2 feed is requested or
-active. Gamepad 2 A/B/X/Y feed requests and active timed or continuous feeds take priority over
-Gamepad 1 triggers, which do not interrupt feeding. Gamepad 2's manual intake D-pad also takes
-priority when both drivers request intake. Holding both Gamepad 1 triggers commands no manual intake.
-Gamepad 2 Back stops the intake regardless of Gamepad 1 trigger input.
+Gamepad 1 triggers and bumpers can control their intake stages separately. Gamepad 2 A/B/X/Y feed
+requests and active timed or continuous feeds take priority over all Gamepad 1 intake controls;
+those controls do not interrupt feeding. Gamepad 2's manual intake D-pad also takes priority and
+runs both motors. Holding both Gamepad 1 triggers stops `intakeMain`; holding both bumpers stops the
+older intake. Gamepad 2 Back stops both motors regardless of Gamepad 1 input. The bumpers still
+apply their drive speed limits while controlling the older intake.
 
 In RPM-target mode, both wheels receive the selected target with a small feedback correction to
 reduce measured-speed mismatch. A/B/X queue one, two, or three balls and wait for the selected
@@ -353,9 +357,9 @@ Layer 1.
 Gamepad 2 manual intake, slide, hood, turret, gate, Flower, or ramp commands cancel a timed feed
 sequence but leave the shooter wheels spinning. While Y is held, it takes priority over manual
 intake.
-Gamepad 1 trigger intake is ignored while any Gamepad 2 timed or continuous feed is requested or
-active; it never cancels a feed sequence.
-Gamepad 2 Back cancels feeding, closes a TA-held gate (otherwise leaves it in place), and stops intake and launcher. If it
+All Gamepad 1 intake controls are ignored while any Gamepad 2 timed or continuous feed is requested
+or active; they never cancel a feed sequence. Gamepad 2 Back cancels feeding, closes a TA-held gate
+(otherwise leaves it in place), and stops both intake motors and launcher. If it
 interrupts Y, release Y before starting continuous feeding again. The last selected power preset
 remains latched for later feeds. TeleOp displays both measured wheel RPMs, the selected target, and
 readiness on the Driver Station.
@@ -548,22 +552,22 @@ before feeding. Changing target cancels any queued feed.
 | --- | --- |
 | `IDLE` | No ball is being fed; gate is normally closed and intake stopped |
 | `WAIT_READY` | Wait until both measured wheel RPMs are ready and sufficiently matched |
-| `OPEN` | Open the gate and run intake for `FEED_OPEN_SECONDS` |
-| `GAP` | Close gate, stop intake, and wait `FEED_GAP_SECONDS` before the next ball |
+| `OPEN` | Open the gate and run both intake motors for `FEED_OPEN_SECONDS` |
+| `GAP` | Close gate, stop both intake motors, and wait `FEED_GAP_SECONDS` before the next ball |
 
 The full open pulse runs and counts as one ball. After the configured gap, the next ball waits for
 both shooter wheels to satisfy the selected mode's readiness rule again. Manual intake, slide, hood,
 turret, gate, Flower, or ramp inputs cancel the
 remaining timed feed sequence but leave the shooter wheels spinning. Releasing Y stops continuous
-feeding and closes the gate. Gamepad 2 Back cancels feeding, closes a TA-held gate otherwise leaves it in place, stops the
-intake, and cuts power to both shooter wheels.
+feeding and closes the gate. Gamepad 2 Back cancels feeding, closes a TA-held gate otherwise leaves it in place, stops both
+intake motors, and cuts power to both shooter wheels.
 
 ### `BioBuzz Shot Tuning`
 
 This dedicated OpMode combines driving, hood adjustment, live aiming, manual intake, and feeding.
 Gamepad 1 sticks drive; Y toggles field-centric mode and Back resets drive heading. Gamepad 2
 D-pad up/down adjusts the RPM reference by 100, and right/left adjusts hood command by `0.005`.
-Left trigger runs intake and right trigger runs outtake; bumpers provide manual turret control.
+Left trigger runs both intake motors inward and right trigger runs both in reverse; bumpers provide manual turret control.
 Y toggles shooter wheels, and A/B/X feed one/two/three balls while spinning; Back stops the
 shooter and intake. The gate stays open during Shot Tuning and closes when the OpMode stops. The
 RPM reference maps to open-loop power, so actual RPM may differ. Telemetry
@@ -668,7 +672,7 @@ claim about the final robot.
 | `LAUNCHER_MAX_POWER_TARGET_FRACTION` | `0.90` | Readiness reference as a fraction of the slower wheel's captured RPM |
 | `LAUNCHER_CUSTOM_PIDF`, `LAUNCHER_P/I/D/F` | `false`, `10/3/0/0` | Velocity PIDF settings, inactive while motors run without encoder control |
 | `FEED_OPEN_SECONDS`, `FEED_GAP_SECONDS` | `0.22`, `0.16` | Gate/intake pulse and between-ball delay |
-| `INTAKE_POWER` | `0.80` | Manual D-pad intake power and intake power during each feed pulse |
+| `INTAKE_POWER` | `0.80` | Manual intake power and power for both motors during each feed pulse |
 | `FLOWER_LOCKOUT_ENABLED` | `false` | Flower is unlocked for the full TeleOp; set true to restore the time restriction |
 | `TELEOP_DURATION_SECONDS` | `120` | Match time basis for lockout calculation |
 | `FLOWER_UNLOCK_REMAINING_SECONDS` | `60` | Remaining-time threshold for Flower |
@@ -842,7 +846,8 @@ final IMU heading `2.3 deg`. The user accepted the forward/strafe scales for cur
 `256.112 mm`, stored as `9.65945 in` and `10.08315 in`. Combined with the recorded `8515` signed
 turn ticks over one full revolution, `TURN_TICKS_TO_INCHES` is set to `0.01456799`.
 13. **Run integrated TeleOp checks.** Verify field/robot centric switch, heading reset, slow mode,
-   alliance selection, manual intake in both directions, Flower lockout and Start override,
+   alliance selection, both Gamepad 1 intake stages in both directions, Gamepad 2 control of both
+   intake motors, Flower lockout and Start override,
    independent ramp behavior, turret unwinding at both limits, all feed counts, cancellation, and
    Back spin-down. Use two gamepads for the full TeleOp input check, and watch loop time.
 

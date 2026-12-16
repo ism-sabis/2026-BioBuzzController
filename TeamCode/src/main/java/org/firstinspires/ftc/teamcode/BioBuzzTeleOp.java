@@ -61,7 +61,8 @@ public abstract class BioBuzzTeleOp extends LinearOpMode {
     private double leftRpm;
     private double loopMillis;
     private double hoodPosition;
-    private double manualIntakeRequest;
+    private double intakeMainManualRequest;
+    private double lastRowIntakeManualRequest;
     private String intakeStatus = "feed controlled";
     private String shotPresetStatus = "not selected";
     private boolean taPresetGateHeldOpen;
@@ -473,7 +474,7 @@ public abstract class BioBuzzTeleOp extends LinearOpMode {
             shooter.selectTargetRpm(RobotConfig.FLOWER_SHOOTER_DOWN_RPM, nowSeconds);
             taPresetSelected = false;
             shotPresetStatus = "Flower down";
-        } else if (manualMechanismInput || manualIntakeRequest != 0.0) {
+        } else if (manualMechanismInput) {
             shooter.cancelFeed();
         } else if (!gamepad2.start && shotButtons.requestedBalls() > 0) {
             if (!shooter.tryFeedPreset(shotButtons.requestedBalls(), nowSeconds)) {
@@ -550,38 +551,42 @@ public abstract class BioBuzzTeleOp extends LinearOpMode {
                 Math.max(0.0, taBaseRpm * taPowerMultiplier));
     }
 
-    /** Gamepad 2 intake/feed inputs take priority over Gamepad 1's manual intake triggers. */
+    /** Gamepad 2 intake/feed inputs take priority over Gamepad 1's individual intake controls. */
     private void updateIntake() {
-        manualIntakeRequest = 0.0;
+        intakeMainManualRequest = 0.0;
+        lastRowIntakeManualRequest = 0.0;
         driverIntakeIn = false;
-        boolean gamepad1Intake = gamepad1.right_trigger > GAMEPAD_1_INTAKE_TRIGGER_THRESHOLD;
-        boolean gamepad1Outtake = gamepad1.left_trigger > GAMEPAD_1_INTAKE_TRIGGER_THRESHOLD;
+        boolean mainIn = gamepad1.right_trigger > GAMEPAD_1_INTAKE_TRIGGER_THRESHOLD;
+        boolean mainOut = gamepad1.left_trigger > GAMEPAD_1_INTAKE_TRIGGER_THRESHOLD;
+        boolean lastRowIn = gamepad1.right_bumper;
+        boolean lastRowOut = gamepad1.left_bumper;
         boolean gamepad2ManualIntake = !isGamepad2LayerTwo() && !flowerMode
                 && ((gamepad2.dpad_up && !shotButtons.suppressIntakeUp())
                         || gamepad2.dpad_down);
         if (!gamepad2.back) {
             if (gamepad2ManualIntake) {
-                // Gamepad 2 has priority when both drivers request manual intake.
-                if (gamepad2.dpad_up && !gamepad2.dpad_down) manualIntakeRequest = 1.0;
-                else if (gamepad2.dpad_down && !gamepad2.dpad_up) manualIntakeRequest = -1.0;
-            } else if (!isGamepad2FeedActiveOrRequested()
-                    && (gamepad1Intake || gamepad1Outtake)) {
-                // Gamepad 1 manual intake yields while Gamepad 2 is feeding or requesting feed.
-                // Both triggers together cancel each other out rather than choosing a direction.
-                if (gamepad1Intake != gamepad1Outtake) {
-                    manualIntakeRequest = gamepad1Intake ? 1.0 : -1.0;
-                    driverIntakeIn = gamepad1Intake;
-                }
+                // Gamepad 2's manual controls run both stages together.
+                double request = gamepad2.dpad_up == gamepad2.dpad_down
+                        ? 0.0 : gamepad2.dpad_up ? 1.0 : -1.0;
+                intakeMainManualRequest = request;
+                lastRowIntakeManualRequest = request;
+            } else if (!isGamepad2FeedActiveOrRequested()) {
+                // Gamepad 1 can run each stage separately; opposite directions cancel per stage.
+                if (mainIn != mainOut) intakeMainManualRequest = mainIn ? 1.0 : -1.0;
+                if (lastRowIn != lastRowOut) lastRowIntakeManualRequest = lastRowIn ? 1.0 : -1.0;
+                driverIntakeIn = intakeMainManualRequest > 0.0
+                        || lastRowIntakeManualRequest > 0.0;
             }
         }
-        if (manualIntakeRequest != 0.0) {
+        if (intakeMainManualRequest != 0.0 || lastRowIntakeManualRequest != 0.0) {
             manualMechanismInput = true;
             shooter.cancelFeed();
         }
     }
 
     private boolean isGamepad2FeedActiveOrRequested() {
-        if (shooter.feedState() != FeedSequencer.State.IDLE) return true;
+        if (shooter.isContinuousFeeding()
+                || shooter.feedState() != FeedSequencer.State.IDLE) return true;
         if (gamepad2.back || gamepad2.start) return false;
         if (isGamepad2LayerTwo()) {
             return false;
@@ -591,7 +596,11 @@ public abstract class BioBuzzTeleOp extends LinearOpMode {
     }
 
     private void applyManualIntake() {
-        if (manualIntakeRequest == 0.0) {
+        if (shooter.isContinuousFeeding()) {
+            intakeStatus = "continuous feed";
+            return;
+        }
+        if (intakeMainManualRequest == 0.0 && lastRowIntakeManualRequest == 0.0) {
             intakeStatus = gamepad2.back ? "stopped by Back" : "feed controlled";
             return;
         }
@@ -601,11 +610,19 @@ public abstract class BioBuzzTeleOp extends LinearOpMode {
             intakeStatus = "TA gate open - use A/B or press Back to collect";
             return;
         }
-        double power = manualIntakeRequest * RobotConfig.INTAKE_POWER;
-        robot.intake.setPower(power);
-        intakeStatus = manualIntakeRequest > 0.0
-                ? String.format("manual in %.0f%%", power * 100.0)
-                : String.format("manual reverse %.0f%%", Math.abs(power) * 100.0);
+        double mainPower = intakeMainManualRequest * RobotConfig.INTAKE_POWER;
+        double lastRowPower = lastRowIntakeManualRequest * RobotConfig.INTAKE_POWER;
+        robot.setIntakePowers(mainPower, lastRowPower);
+        intakeStatus = intakeMainManualRequest == lastRowIntakeManualRequest
+                ? String.format("both %s %.0f%%", intakeMainManualRequest > 0.0 ? "in" : "reverse",
+                        Math.abs(mainPower) * 100.0)
+                : String.format("main %s %.0f%% / last row %s %.0f%%",
+                        directionName(intakeMainManualRequest), Math.abs(mainPower) * 100.0,
+                        directionName(lastRowIntakeManualRequest), Math.abs(lastRowPower) * 100.0);
+    }
+
+    private String directionName(double request) {
+        return request > 0.0 ? "in" : request < 0.0 ? "reverse" : "off";
     }
 
     private boolean isGamepad2LayerTwo() {

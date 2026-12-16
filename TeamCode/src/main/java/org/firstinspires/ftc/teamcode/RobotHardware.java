@@ -21,7 +21,7 @@ import java.util.List;
 public final class RobotHardware {
     /** Motors whose encoder port is free for an odometry pod (they run without an encoder). */
     private static final List<String> POD_PORT_CHOICES = Arrays.asList(
-            "frontLeft", "frontRight", "backLeft", "backRight", "intake");
+            "frontLeft", "frontRight", "backLeft", "backRight", "intake", "intakeMain");
 
     /**
      * Static, so it survives from one OpMode to the next (for example autonomous to TeleOp)
@@ -33,6 +33,9 @@ public final class RobotHardware {
     public final DcMotorEx frontRight;
     public final DcMotorEx backLeft;
     public final DcMotorEx backRight;
+    /** Feeds the first three rows of the intake. */
+    public final DcMotorEx intakeMain;
+    /** Existing intake motor; feeds the last row. */
     public final DcMotorEx intake;
     public final CRServo turretServo;
     public final AnalogInput turretAngle;
@@ -60,6 +63,7 @@ public final class RobotHardware {
         frontRight = find(hardwareMap, DcMotorEx.class, "frontRight");
         backLeft = find(hardwareMap, DcMotorEx.class, "backLeft");
         backRight = find(hardwareMap, DcMotorEx.class, "backRight");
+        intakeMain = find(hardwareMap, DcMotorEx.class, "intakeMain");
         intake = find(hardwareMap, DcMotorEx.class, "intake");
         turretServo = find(hardwareMap, CRServo.class, "turretServo");
         turretAngle = find(hardwareMap, AnalogInput.class, "turretAngle");
@@ -123,6 +127,7 @@ public final class RobotHardware {
             motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
             motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         }
+        intakeMain.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         intake.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
 
         if (backboardSlide != null) {
@@ -198,12 +203,24 @@ public final class RobotHardware {
         return strafePod == null ? 0 : strafePod.getCurrentPosition();
     }
 
+    /** Runs both intake stages at the same power during Gamepad 2 feeds and autonomous shots. */
+    public void setIntakePower(double power) {
+        intakeMain.setPower(power);
+        intake.setPower(power);
+    }
+
+    /** Lets Gamepad 1 run each intake stage independently. */
+    public void setIntakePowers(double mainPower, double lastRowPower) {
+        intakeMain.setPower(mainPower);
+        intake.setPower(lastRowPower);
+    }
+
     public void stopAllMotors() {
         frontLeft.setPower(0.0);
         frontRight.setPower(0.0);
         backLeft.setPower(0.0);
         backRight.setPower(0.0);
-        intake.setPower(0.0);
+        setIntakePower(0.0);
         turretServo.setPower(0.0);
         if (backboardSlide != null) backboardSlide.setPower(0.0);
         shooterRight.setPower(0.0);

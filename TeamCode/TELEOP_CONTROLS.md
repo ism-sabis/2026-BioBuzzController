@@ -26,19 +26,20 @@ slide and ramp disabled. The instructions for those mechanisms apply only when e
 | Left stick Y | Drive forward/reverse |
 | Left stick X | Strafe left/right |
 | Right stick X | Manual turn; if centered, Limelight automatically turns the chassis when enabled |
-| Right bumper (RB) | Slow drive, 40% scale |
-| Left bumper (LB) | Super slow drive, 20% scale (half of slow mode). LB takes priority if both bumpers are held. |
-| Right trigger (RT, hold over 50%) | Run intake inward at configured manual intake power |
-| Left trigger (LT, hold over 50%) | Run intake outward/reverse at configured manual intake power |
+| Right bumper (RB) | Run the older last-row intake inward; also slow drive to 40% scale |
+| Left bumper (LB) | Run the older last-row intake in reverse; also slow drive to 20% scale. LB takes priority for drive if both bumpers are held. |
+| Right trigger (RT, hold over 50%) | Run `intakeMain` (first three rows) inward at configured manual intake power |
+| Left trigger (LT, hold over 50%) | Run `intakeMain` in reverse at configured manual intake power |
 | Y | Toggle robot-centric/field-centric drive |
 | Back | Reset the IMU heading reference |
 | Start (hold) | Bypass the Flower lockout, if that lockout is enabled in `RobotConfig` |
 
-Gamepad 1 triggers work in either layer and yield to a requested or active Gamepad 2 feed.
-While the tag preset holds the gate open, Gamepad 1 forward intake stays off. Use A/B to
-feed or Gamepad 2 Back to collect again.
-Gamepad 2's manual intake D-pad also takes priority if both drivers command intake. If both Gamepad 1
-triggers are held past the threshold, neither direction is commanded. Face buttons other than Y have no active drive action.
+Gamepad 1 triggers and bumpers can control their intake stages separately. They yield to Gamepad 2
+feed controls. While the tag preset holds the gate open, Gamepad 1 forward intake stays off. Use
+A/B to feed or Gamepad 2 Back to collect again. Gamepad 2's manual intake D-pad takes priority and
+runs both motors. If both triggers are held past the threshold, `intakeMain` stops; if both bumpers
+are held, the older intake stops. The bumpers still apply their drive speed limits while controlling
+the older intake. Face buttons other than Y have no active drive action.
 
 ### During INIT
 
@@ -55,19 +56,19 @@ The base layer is active when Gamepad 2's left trigger is at or below 50%.
 
 | Control | Action |
 | --- | --- |
-| A / Cross | Feed one ball using the active preset |
-| B / Circle | Feed two balls using the active preset |
+| A / Cross | Feed one ball using the active preset; both intake motors run during the pulse |
+| B / Circle | Feed two balls using the active preset; both intake motors run during each pulse |
 | X / Square | Decrease the TA shooter-power multiplier by 0.05 |
 | Y / Triangle | Increase the TA shooter-power multiplier by 0.05 |
 | Left bumper (LB) | Manually turn the turret left when chassis Limelight aiming is disabled |
 | Right bumper (RB) | Manually turn the turret right when chassis Limelight aiming is disabled |
 | Left stick button (L3, hold) | Open the gate and run both shooter wheels at full power in reverse; release to stop and close the gate |
 | Right stick button (R3) | Select the 5500 RPM reference and start the shooter; works in either layer |
-| D-pad up | Flower off: run intake inward. Flower on: select and spin at 2000 RPM. |
-| D-pad down | Flower off: run intake in reverse. Flower on: select and spin at 1000 RPM. |
+| D-pad up | Flower off: run both intake motors inward. Flower on: select and spin at 2000 RPM. |
+| D-pad down | Flower off: run both intake motors in reverse. Flower on: select and spin at 1000 RPM. |
 | D-pad right | Toggle Flower mode |
 | D-pad left | Toggle the ramp when enabled |
-| Back / Share | Stop the shooter and intake, cancel feeding, reset trim and close a tag-held or reversing gate |
+| Back / Share | Stop the shooter and both intake motors, cancel feeding, reset trim and close a tag-held or reversing gate |
 
 L3 reverse also works in the LT layer. It cancels any queued feed and stops the
 forward shooter command. Back takes priority and closes the gate if reversing.
@@ -79,8 +80,9 @@ to reduce the RPM difference. Max-power mode runs both at full power for two
 seconds, then keeps the slower wheel at full power and trims the faster one. Feeding still waits
 until both measured speeds meet the readiness threshold and are close together. The other presets
 approximate power as the selected RPM divided by the 6000 RPM reference; actual RPM may differ.
-Gamepad 2 D-pad manual intake cancels an active timed feed. Gamepad 1 triggers
-are ignored while a Gamepad 2 feed is requested or active. Flower mode
+Gamepad 2 D-pad manual intake cancels an active timed feed and runs both motors. Gamepad 1 intake
+controls are ignored while a Gamepad 2 feed is requested or active. Each A/B feed pulse runs both
+intake motors. Flower mode
 commands the slide and turret to their Flower targets. If the Flower lockout is enabled, hold
 Gamepad 1 Start to override it; otherwise Flower mode is available at any time.
 While Flower mode is on, D-pad up/down select the 2000/1000 RPM shooter target and start the
@@ -112,7 +114,7 @@ are disabled while chassis Limelight aiming is enabled.
 | Left bumper (LB) | Manually turn the turret left |
 | Right bumper (RB) | Manually turn the turret right |
 | X / Square, Y / Triangle | Lower or raise the tag multiplier by 0.05 |
-| Back / Share | Stop the shooter and intake, cancel feeding, reset trim and close a tag-held or reversing gate |
+| Back / Share | Stop the shooter and both intake motors, cancel feeding, reset trim and close a tag-held or reversing gate |
 
 Manual gate control does not run the intake. Max-power mode never moves the gate: it stays open or closed
 exactly as it was. It does not start a feed or run the intake. If a D-pad up/down power command and a left/right gate command are
@@ -150,9 +152,10 @@ lower travel; BRAKE is used only near the upper end (1500 ticks on, 1450 ticks o
   a tag-held or reversing gate and otherwise preserves gate position. The hood, ramp and
   Flower mode stay as set. Select a new preset before feeding again.
 - Gamepad 2 left trigger switches layers; right trigger has no TeleOp action.
-- Gamepad 2 feed requests and active timed feeds take priority over Gamepad 1 triggers.
-  Those triggers do not interrupt feeding. Gamepad 2 manual intake D-pad input also takes priority
-  over Gamepad 1 triggers. Gamepad 2 Back stops the intake regardless of Gamepad 1 trigger input.
+- Gamepad 2 feed requests and active timed or continuous feeds take priority over all Gamepad 1 intake
+  controls; those controls do not interrupt feeding. Gamepad 2 manual intake D-pad input also takes
+  priority over Gamepad 1 intake controls and runs both motors. Gamepad 2 Back stops both motors
+  regardless of Gamepad 1 input.
 - Holding Gamepad 2 Start suppresses A/B feeds and X/Y adjustments so the controller can be paired.
 - When turret bumper jog is enabled, holding both Gamepad 2 bumpers commands zero turret power.
 - With chassis Limelight aiming enabled, the turret bumper jog is disabled; the whole robot turns
