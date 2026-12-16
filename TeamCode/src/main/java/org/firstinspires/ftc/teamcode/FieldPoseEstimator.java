@@ -113,11 +113,9 @@ public final class FieldPoseEstimator {
         return yRight;
     }
 
-    /** Current robot heading relative to its orientation when the local pose was reset. */
+    /** Local heading from the same IMU sample used for the most recent pose update. */
     public double headingRadians() {
-        if (!initialized) return 0.0;
-        double yaw = imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS);
-        return wrapRadians(imuHeadingDirection * (yaw - startYawRadians));
+        return previousHeadingRadians;
     }
 
     public boolean isCalibrated() {

@@ -1,8 +1,12 @@
 package org.firstinspires.ftc.teamcode;
 
+import java.util.function.DoubleSupplier;
+
 /** Paired power-controlled shooter wheels, gate, and intake feed sequence. */
 public final class Shooter {
     private final RobotHardware robot;
+    private final DoubleSupplier rightSpeed;
+    private final DoubleSupplier leftSpeed;
     private final FeedSequencer feed = new FeedSequencer();
     private boolean spinning;
     private boolean maxPowerMode;
@@ -20,7 +24,24 @@ public final class Shooter {
     private double spinupElapsedSeconds;
 
     public Shooter(RobotHardware robot) {
+        this(robot, () -> measuredRpm(robot.shooterRight), () -> measuredRpm(robot.shooterLeft));
+    }
+
+    /** Allows the wheel and gate logic to be exercised with recorded RPMs offline. */
+    Shooter(RobotHardware robot, DoubleSupplier rightSpeed, DoubleSupplier leftSpeed) {
         this.robot = robot;
+        this.rightSpeed = rightSpeed;
+        this.leftSpeed = leftSpeed;
+    }
+
+    /** TeleOp A/B may feed an active preset, but must never spin up at the startup reference. */
+    boolean tryFeedPreset(int balls, double nowSeconds) {
+        // Max power has no RPM reference until the wheel speed capture finishes.
+        if (spinning && (maxPowerMode || selectedTargetRpm > 0.0)) {
+            startFeed(balls, nowSeconds);
+            return true;
+        }
+        return false;
     }
 
     /** Starts both wheels at the selected RPM and queues one pulse per requested ball. */
@@ -176,11 +197,11 @@ public final class Shooter {
     }
 
     public double rightRpm() {
-        return measuredRpm(robot.shooterRight);
+        return rightSpeed.getAsDouble();
     }
 
     public double leftRpm() {
-        return measuredRpm(robot.shooterLeft);
+        return leftSpeed.getAsDouble();
     }
 
     /** Average measured wheel RPM. */
